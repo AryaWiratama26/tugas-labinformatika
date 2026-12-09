@@ -67,6 +67,39 @@
             @error('image') <p class="text-red-500 text-xs mt-1 ml-1">{{ $message }}</p> @enderror
         </div>
 
+        <div>
+            <label class="block text-sm font-semibold text-black/80 ml-1 mb-2">File Modul (Opsional)</label>
+
+            @if($module->files->count())
+            <div class="mb-3 space-y-2">
+                @foreach($module->files as $file)
+                <div class="flex items-center gap-3 p-3 bg-gray-50 rounded-2xl">
+                    <div class="w-9 h-9 rounded-lg bg-[#193CB8]/10 flex items-center justify-center flex-shrink-0">
+                        <i class="ph ph-file-text text-[#193CB8]"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <a href="{{ $file->url }}" target="_blank" rel="noopener" class="block text-sm font-medium text-black/70 truncate hover:text-[#193CB8] hover:underline">{{ $file->original_name }}</a>
+                        <p class="text-xs text-black/40">{{ strtoupper($file->extension) }} · {{ $file->human_size }}</p>
+                    </div>
+                    <label class="flex items-center space-x-2 cursor-pointer flex-shrink-0">
+                        <input type="checkbox" name="remove_files[]" value="{{ $file->id }}" class="rounded">
+                        <span class="text-xs text-red-500 font-medium">Hapus</span>
+                    </label>
+                </div>
+                @endforeach
+            </div>
+            @endif
+
+            <div class="relative border-2 border-dashed border-black/10 rounded-2xl p-6 text-center hover:border-[#193CB8]/40 transition-all cursor-pointer">
+                <input type="file" name="files[]" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.rar,.png,.jpg,.jpeg,.webp,.txt" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                <i class="ph ph-paperclip text-4xl text-black/20"></i>
+                <p class="text-sm text-black/40 mt-2">Klik untuk menambah file, bisa lebih dari satu</p>
+                <p class="text-xs text-black/30 mt-1">PDF, DOC, DOCX, PPT, PPTX, XLS, XLSX, ZIP, RAR, gambar, TXT. Maks. 20MB per file, 5 file per simpan.</p>
+            </div>
+            @error('files') <p class="text-red-500 text-xs mt-1 ml-1">{{ $message }}</p> @enderror
+            @error('files.*') <p class="text-red-500 text-xs mt-1 ml-1">{{ $message }}</p> @enderror
+        </div>
+
         <div class="flex items-center space-x-3 pt-4">
             <button type="submit" class="px-6 py-3 rounded-2xl bg-[#193CB8] text-[#FFFFFF] font-semibold hover:bg-[#FFDF20] transition-all">
                 Perbarui

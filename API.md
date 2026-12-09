@@ -18,15 +18,19 @@ Semua response JSON. List dipaginasi Laravel (`data`, `links`, `meta`).
 | GET/POST | `/subjects`, `/subjects/{id}` | List/tambah/lihat/ubah/hapus matkul (`?visibility=visible|hidden|all`) |
 | PUT/PATCH/DELETE | `/subjects/{id}` | Ubah (termasuk `is_hidden` buat arsip)/hapus matkul |
 | GET | `/subjects/{subject}/modules` | Modul per matkul (`?visibility=`) |
-| GET/POST | `/modules`, `/modules/{id}` (+PUT/PATCH/DELETE) | CRUD modul (filter `?subject_id=&search=&visibility=`) |
+| GET/POST | `/modules`, `/modules/{id}` (+PUT/PATCH/DELETE) | CRUD modul (filter `?subject_id=&search=&visibility=`), terima `files[]` dan `remove_files[]` (multipart) |
+| DELETE | `/modules/{module}/files/{file}` | Hapus satu lampiran file modul |
 | GET/POST | `/classes`, `/classes/{id}` (+PUT/PATCH/DELETE) | CRUD kelas (filter `?search=&visibility=`) |
 | GET | `/submissions?search=&subject_id=&module_id=&lab_class_id=&graded=1&visibility=visible` | Siapa ngumpulin + nilai (`visibility`: `visible` default, `hidden`, `all`) |
+| POST | `/submissions` | **Upload tugas** (multipart), field `subject_id`, `module_id`, `lab_class_id`, `student_name`, `student_nim`, `assignment_file` (maks 20MB) |
 | GET | `/submissions/{id}` | Detail + relasi subject/module/labClass |
 | PUT/PATCH | `/submissions/{id}` | Update nilai/arsip: `{ "score": 85, "feedback": "...", "is_hidden": false }` |
 | POST | `/submissions/bulk` | Bulk: `{ "ids": [1,2], "action": "hide|unhide|delete|grade", "score": 90, "feedback": "..." }` |
 | DELETE | `/submissions/{id}` | Hapus (best-effort hapus file Drive) |
 
-`score`: 0–100, boleh desimal. `feedback`: maks 5000 char. Upload file **tidak** lewat API (tetap via form web).
+`score`: 0–100, boleh desimal. `feedback`: maks 5000 char.
+
+Upload file modul: tipe PDF, DOC/DOCX, PPT/PPTX, XLS/XLSX, ZIP, RAR, PNG/JPG/JPEG/WEBP, TXT. Maks 20MB per file, maks 5 file per request, total maks 50MB.
 
 ## 4. Contoh curl
 
@@ -55,8 +59,31 @@ curl -X POST -H "X-API-KEY: $KEY" -H "Content-Type: application/json" \
 curl -X POST -H "X-API-KEY: $KEY" -H "Content-Type: application/json" \
   -d '{"name": "Pemrograman Web", "code": "IF201"}' \
   http://localhost:8000/api/v1/subjects
+
+# Upload tugas (multipart)
+curl -X POST -H "X-API-KEY: $KEY" \
+  -F "subject_id=1" \
+  -F "module_id=1" \
+  -F "lab_class_id=1" \
+  -F "student_name=Budi" \
+  -F "student_nim=312010001" \
+  -F "assignment_file=@/path/tugas.zip" \
+  http://localhost:8000/api/v1/submissions
+
+# Tambah modul dengan lampiran file
+curl -X POST -H "X-API-KEY: $KEY" \
+  -F "subject_id=1" \
+  -F "name=Modul 1" \
+  -F "files[]=@/path/modul-1.pdf" \
+  -F "files[]=@/path/latihan.zip" \
+  http://localhost:8000/api/v1/modules
+
+# Hapus satu lampiran modul
+curl -X DELETE -H "X-API-KEY: $KEY" \
+  http://localhost:8000/api/v1/modules/1/files/3
 ```
 
 ## 5. Error
 - `401` key hilang/salah/dicabut/kedaluwarsa → `{ "message": "..." }`
-- `404` data tidak ada, `422` validasi gagal (`{ "message", "errors" }`), `429` kebanyakan request.
+- `404` data tidak ada, `422` validasi gagal atau pengumpulan ditolak (arsip, deadline lewat, modul bukan milik matkul), `429` kebanyakan request, `500` gagal upload ke Drive.
+- Response `422` dari upload tugas berbentuk `{ "message": "..." }`; validasi field menyertakan `errors`.

@@ -23,15 +23,15 @@
 
     <div class="bg-white rounded-3xl border border-black/5 shadow-sm p-6">
         <h3 class="font-display font-semibold mb-4">Penilaian</h3>
-        <label class="flex items-start space-x-3 p-4 rounded-2xl bg-black/[0.03] border border-black/5 cursor-pointer mb-4 hover:bg-black/[0.05] transition-all">
-            <input type="checkbox" name="is_hidden" value="1" {{ old('is_hidden', $submission->is_hidden) ? 'checked' : '' }} class="mt-0.5 w-4 h-4 rounded accent-[#193CB8] cursor-pointer">
-            <span>
-                <span class="block text-sm font-semibold">Sembunyikan dari daftar (arsip)</span>
-                <span class="block text-xs text-black/50 mt-0.5">Tugas yang sudah selesai bisa diarsipkan agar daftar utama tetap rapi. Data tidak dihapus dan bisa ditampilkan lagi kapan saja.</span>
-            </span>
-        </label>
         <form method="POST" action="{{ route('admin.submissions.update', $submission) }}" class="space-y-4">
             @csrf @method('PUT')
+            <label class="flex items-start space-x-3 p-4 rounded-2xl bg-black/[0.03] border border-black/5 cursor-pointer hover:bg-black/[0.05] transition-all">
+                <input type="checkbox" name="is_hidden" value="1" {{ old('is_hidden', $submission->is_hidden) ? 'checked' : '' }} class="mt-0.5 w-4 h-4 rounded accent-[#193CB8] cursor-pointer">
+                <span>
+                    <span class="block text-sm font-semibold">Sembunyikan dari daftar (arsip)</span>
+                    <span class="block text-xs text-black/50 mt-0.5">Tugas yang sudah selesai bisa diarsipkan agar daftar utama tetap rapi. Data tidak dihapus dan bisa ditampilkan lagi kapan saja.</span>
+                </span>
+            </label>
             <div>
                 <label class="block text-xs font-semibold text-black/50 mb-1.5 ml-1">Nilai (0–100)</label>
                 <input type="number" name="score" min="0" max="100" step="0.01" value="{{ old('score', $submission->score) }}" placeholder="cth: 85" class="w-40 px-4 py-2.5 text-sm rounded-xl border border-black/10 focus:border-[#193CB8] focus:outline-none focus:ring-4 focus:ring-[#193CB8]/10">

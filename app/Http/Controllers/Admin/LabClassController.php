@@ -21,6 +21,7 @@ class LabClassController extends Controller
         };
         $classes = $query->get();
         $hiddenCount = LabClass::hidden()->count();
+
         return view('admin.classes.index', compact('classes', 'hiddenCount'));
     }
 
@@ -62,7 +63,8 @@ class LabClassController extends Controller
             'name' => 'required|string|max:255',
         ]);
 
-        LabClass::create($request->all());
+        LabClass::create($request->validated());
+
         return redirect()->route('admin.classes.index')->with('success', 'Kelas berhasil ditambahkan.');
     }
 
@@ -82,13 +84,15 @@ class LabClassController extends Controller
             'name' => 'required|string|max:255',
         ]);
 
-        $labClass->update($request->all());
+        $labClass->update($request->validated());
+
         return redirect()->route('admin.classes.index')->with('success', 'Kelas berhasil diperbarui.');
     }
 
     public function destroy(LabClass $labClass)
     {
         $labClass->delete();
+
         return redirect()->route('admin.classes.index')->with('success', 'Kelas berhasil dihapus.');
     }
 }

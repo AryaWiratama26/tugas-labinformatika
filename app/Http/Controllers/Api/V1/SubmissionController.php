@@ -2,15 +2,21 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Exceptions\SubmissionRejectedException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\StoreSubmissionRequest;
 use App\Http\Requests\Api\V1\UpdateGradeRequest;
 use App\Http\Resources\V1\SubmissionResource;
 use App\Models\Submission;
+use App\Services\SubmissionService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 class SubmissionController extends Controller
 {
+    public function __construct(private SubmissionService $submissions) {}
+
     public function index(Request $request)
     {
         $query = Submission::with(['subject', 'module', 'labClass'])->latest();
@@ -41,24 +47,53 @@ class SubmissionController extends Controller
         return SubmissionResource::collection($query->paginate(20)->withQueryString());
     }
 
+    public function store(StoreSubmissionRequest $request)
+    {
+        try {
+            $submission = $this->submissions->create(
+                $request->safe()->only(['subject_id', 'module_id', 'lab_class_id', 'student_name', 'student_nim']),
+                $request->file('assignment_file')
+            );
+        } catch (SubmissionRejectedException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            Log::error('API submission upload failed', ['exception' => $e]);
+
+            return response()->json(['message' => 'Gagal mengunggah berkas. Silakan coba lagi.'], 500);
+        }
+
+        $submission->load(['subject', 'module', 'labClass']);
+
+        return (new SubmissionResource($submission))->response()->setStatusCode(201);
+    }
+
     public function show(Submission $submission)
     {
         $submission->load(['subject', 'module', 'labClass']);
+
         return new SubmissionResource($submission);
     }
 
     public function update(UpdateGradeRequest $request, Submission $submission)
     {
         $data = $request->validated();
-        $submission->forceFill([
-            'score' => $data['score'] ?? null,
-            'feedback' => $data['feedback'] ?? null,
-            'is_hidden' => $data['is_hidden'] ?? $submission->is_hidden,
-            'graded_at' => array_key_exists('score', $data) || array_key_exists('feedback', $data) ? now() : $submission->graded_at,
-            'graded_by' => $request->attributes->get('api_key')?->name ?? $submission->graded_by,
-        ])->save();
+        $payload = [];
+
+        foreach (['score', 'feedback', 'is_hidden'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $payload[$field] = $data[$field];
+            }
+        }
+
+        if (array_key_exists('score', $data) || array_key_exists('feedback', $data)) {
+            $payload['graded_at'] = now();
+            $payload['graded_by'] = $request->attributes->get('api_key')?->name ?? $submission->graded_by;
+        }
+
+        $submission->forceFill($payload)->save();
 
         $submission->load(['subject', 'module', 'labClass']);
+
         return new SubmissionResource($submission);
     }
 
@@ -97,6 +132,7 @@ class SubmissionController extends Controller
     {
         $this->deleteFiles($submission);
         $submission->delete();
+
         return response()->json(['message' => 'Submission dihapus.']);
     }
 

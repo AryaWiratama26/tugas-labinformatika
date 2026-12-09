@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Subject;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class SubjectController extends Controller
 {
@@ -24,6 +25,7 @@ class SubjectController extends Controller
         };
         $subjects = $query->get();
         $hiddenCount = Subject::hidden()->count();
+
         return view('admin.subjects.index', compact('subjects', 'hiddenCount'));
     }
 
@@ -39,11 +41,14 @@ class SubjectController extends Controller
         $ids = $request->input('ids');
         $count = count($ids);
 
-        match ($action) {
-            'hide' => Subject::whereIn('id', $ids)->update(['is_hidden' => true]),
-            'unhide' => Subject::whereIn('id', $ids)->update(['is_hidden' => false]),
-            default => Subject::whereIn('id', $ids)->delete(),
-        };
+        if ($action === 'delete') {
+            Subject::whereIn('id', $ids)->get()->each(function (Subject $subject) {
+                $this->deleteAssets($subject);
+                $subject->delete();
+            });
+        } else {
+            Subject::whereIn('id', $ids)->update(['is_hidden' => $action === 'hide']);
+        }
 
         $messages = [
             'hide' => "{$count} mata kuliah diarsipkan, tidak tampil di form mahasiswa.",
@@ -66,7 +71,8 @@ class SubjectController extends Controller
             'code' => 'nullable|string|max:50',
         ]);
 
-        Subject::create($request->all());
+        Subject::create($request->validated());
+
         return redirect()->route('admin.subjects.index')->with('success', 'Mata kuliah berhasil ditambahkan.');
     }
 
@@ -87,13 +93,27 @@ class SubjectController extends Controller
             'code' => 'nullable|string|max:50',
         ]);
 
-        $subject->update($request->all());
+        $subject->update($request->validated());
+
         return redirect()->route('admin.subjects.index')->with('success', 'Mata kuliah berhasil diperbarui.');
     }
 
     public function destroy(Subject $subject)
     {
+        $this->deleteAssets($subject);
         $subject->delete();
+
         return redirect()->route('admin.subjects.index')->with('success', 'Mata kuliah berhasil dihapus.');
+    }
+
+    private function deleteAssets(Subject $subject): void
+    {
+        $subject->modules()->with('files')->get()->each(function ($module) {
+            $module->files->each(fn ($file) => Storage::disk('public')->delete($file->file_path));
+
+            if ($module->image_path) {
+                Storage::disk('public')->delete($module->image_path);
+            }
+        });
     }
 }

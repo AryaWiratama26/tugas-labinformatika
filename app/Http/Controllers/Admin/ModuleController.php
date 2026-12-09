@@ -5,11 +5,14 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Module;
 use App\Models\Subject;
+use App\Services\ModuleFileService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
 class ModuleController extends Controller
 {
+    public function __construct(private ModuleFileService $moduleFiles) {}
+
     public function index(Request $request)
     {
         $query = Module::with('subject')->latest();
@@ -30,6 +33,7 @@ class ModuleController extends Controller
         $modules = $query->get();
         $subjects = Subject::orderBy('name')->get();
         $hiddenCount = Module::hidden()->count();
+
         return view('admin.modules.index', compact('modules', 'subjects', 'hiddenCount'));
     }
 
@@ -47,6 +51,7 @@ class ModuleController extends Controller
 
         if ($action === 'delete') {
             Module::whereIn('id', $ids)->get()->each(function (Module $module) {
+                $this->moduleFiles->deleteAll($module);
                 if ($module->image_path) {
                     Storage::disk('public')->delete($module->image_path);
                 }
@@ -68,49 +73,54 @@ class ModuleController extends Controller
     public function create()
     {
         $subjects = Subject::all();
+
         return view('admin.modules.create', compact('subjects'));
     }
 
     public function store(Request $request)
     {
-        $request->validate([
+        $request->validate(array_merge([
             'subject_id' => 'required|exists:subjects,id',
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'deadline' => 'nullable|date',
             'image' => 'nullable|image|max:5120', // Maks 5MB
-        ]);
+        ], ModuleFileService::rules()));
 
         $imagePath = null;
         if ($request->hasFile('image')) {
             $imagePath = $request->file('image')->store('module-images', 'public');
         }
 
-        Module::create([
+        $module = Module::create([
             'subject_id' => $request->subject_id,
             'name' => $request->name,
             'description' => $request->description,
             'deadline' => $request->deadline ?: null,
             'image_path' => $imagePath,
         ]);
+
+        $this->moduleFiles->store($module, $request->file('files', []));
+
         return redirect()->route('admin.modules.index')->with('success', 'Modul berhasil ditambahkan.');
     }
 
     public function edit(Module $module)
     {
         $subjects = Subject::all();
+
         return view('admin.modules.edit', compact('module', 'subjects'));
     }
 
     public function update(Request $request, Module $module)
     {
-        $request->validate([
+        $request->validate(array_merge([
             'subject_id' => 'required|exists:subjects,id',
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'deadline' => 'nullable|date',
             'image' => 'nullable|image|max:5120',
-        ]);
+        ], ModuleFileService::rules()));
 
         $data = [
             'subject_id' => $request->subject_id,
@@ -133,15 +143,23 @@ class ModuleController extends Controller
         }
 
         $module->update($data);
+
+        $this->moduleFiles->removeByIds($module, $request->input('remove_files', []));
+        $this->moduleFiles->store($module, $request->file('files', []));
+
         return redirect()->route('admin.modules.index')->with('success', 'Modul berhasil diperbarui.');
     }
 
     public function destroy(Module $module)
     {
+        $this->moduleFiles->deleteAll($module);
+
         if ($module->image_path) {
             Storage::disk('public')->delete($module->image_path);
         }
+
         $module->delete();
+
         return redirect()->route('admin.modules.index')->with('success', 'Modul berhasil dihapus.');
     }
 }

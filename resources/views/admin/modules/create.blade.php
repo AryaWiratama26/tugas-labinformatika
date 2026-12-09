@@ -54,6 +54,18 @@
             @error('image') <p class="text-red-500 text-xs mt-1 ml-1">{{ $message }}</p> @enderror
         </div>
 
+        <div>
+            <label class="block text-sm font-semibold text-black/80 ml-1 mb-2">File Modul (Opsional)</label>
+            <div class="relative border-2 border-dashed border-black/10 rounded-2xl p-6 text-center hover:border-[#193CB8]/40 transition-all cursor-pointer">
+                <input type="file" name="files[]" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.rar,.png,.jpg,.jpeg,.webp,.txt" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                <i class="ph ph-paperclip text-4xl text-black/20"></i>
+                <p class="text-sm text-black/40 mt-2">Klik untuk memilih file, bisa lebih dari satu</p>
+                <p class="text-xs text-black/30 mt-1">PDF, DOC, DOCX, PPT, PPTX, XLS, XLSX, ZIP, RAR, gambar, TXT. Maks. 20MB per file, 5 file per simpan.</p>
+            </div>
+            @error('files') <p class="text-red-500 text-xs mt-1 ml-1">{{ $message }}</p> @enderror
+            @error('files.*') <p class="text-red-500 text-xs mt-1 ml-1">{{ $message }}</p> @enderror
+        </div>
+
         <div class="flex items-center space-x-3 pt-4">
             <button type="submit" class="px-6 py-3 rounded-2xl bg-[#193CB8] text-[#FFFFFF] font-semibold hover:bg-[#FFDF20] transition-all">
                 Simpan

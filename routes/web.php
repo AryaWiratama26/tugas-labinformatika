@@ -1,45 +1,52 @@
 <?php
 
+use App\Http\Controllers\Admin\ApiKeyController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\LabClassController;
+use App\Http\Controllers\Admin\ModuleController;
+use App\Http\Controllers\Admin\SubjectController;
+use App\Http\Controllers\Admin\SubmissionController as AdminSubmissionController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\SubmissionController;
+use App\Models\Subject;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-use App\Http\Controllers\SubmissionController;
-use App\Http\Controllers\AuthController;
-use App\Http\Controllers\Admin\DashboardController;
-use App\Http\Controllers\Admin\SubjectController;
-use App\Http\Controllers\Admin\LabClassController;
-
-use App\Http\Controllers\Admin\ModuleController;
-use App\Http\Controllers\Admin\ApiKeyController;
-use App\Http\Controllers\Admin\SubmissionController as AdminSubmissionController;
-use App\Models\Module;
-
-Route::post('/lang', function (\Illuminate\Http\Request $request) {
+Route::post('/lang', function (Request $request) {
     $locale = $request->input('locale', 'id');
-    if (!in_array($locale, ['id', 'en'])) {
+    if (! in_array($locale, ['id', 'en'])) {
         $locale = 'id';
     }
     session(['locale' => $locale]);
+
     return redirect()->back();
 })->name('lang.switch');
 
 Route::get('/', [SubmissionController::class, 'create'])->name('submissions.create');
 Route::post('/', [SubmissionController::class, 'store'])->name('submissions.store');
 
-
-Route::get('/api/subjects/{subject}/modules', function (App\Models\Subject $subject) {
+Route::get('/api/subjects/{subject}/modules', function (Subject $subject) {
     if ($subject->is_hidden) {
         return response()->json([]);
     }
-    $modules = $subject->modules()->visible()->latest()->get()->map(function ($module) {
+    $modules = $subject->modules()->visible()->with('files')->latest()->get()->map(function ($module) {
         return [
             'id' => $module->id,
             'name' => $module->name,
             'description' => $module->description,
             'is_expired' => $module->is_expired,
             'deadline' => $module->deadline?->format('d M Y, H:i'),
-            'image_url' => $module->image_path ? asset('storage/' . $module->image_path) : null,
+            'image_url' => $module->image_path ? asset('storage/'.$module->image_path) : null,
+            'files' => $module->files->map(fn ($file) => [
+                'id' => $file->id,
+                'name' => $file->original_name,
+                'url' => $file->url,
+                'extension' => $file->extension,
+                'size' => $file->human_size,
+            ])->values(),
         ];
     });
+
     return response()->json($modules);
 });
 

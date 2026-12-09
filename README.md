@@ -11,6 +11,7 @@ Dibangun dengan Laravel 12 + MySQL + Google Drive API.
 - Berkas tersimpan di Google Drive dengan struktur folder `Mata Kuliah / Modul / Kelas`
 - Penamaan berkas otomatis dan konsisten
 - Modul yang sudah lewat tenggat otomatis ditolak, modul yang diarsipkan tidak tampil di form
+- Lampiran file modul (PDF, dokumen, presentasi, arsip, gambar) bisa diunduh dari kartu keterangan tugas
 - Dwibahasa Indonesia dan Inggris
 
 **Panel admin**
@@ -24,7 +25,8 @@ Dibangun dengan Laravel 12 + MySQL + Google Drive API.
 
 **API v1**
 - Autentikasi memakai API key lewat header `X-API-KEY`
-- CRUD mata kuliah, modul, dan kelas
+- CRUD mata kuliah, modul, dan kelas, termasuk unggah dan hapus lampiran file modul
+- Upload pengumpulan tugas (multipart) langsung ke Google Drive
 - Baca data pengumpulan beserta nilai, ubah nilai, arsipkan, dan hapus
 - Dokumentasi lengkap tersedia di `API.md`
 
@@ -49,8 +51,11 @@ php artisan key:generate
 npm install
 npm run build
 
+php artisan storage:link
 php artisan migrate --force
 ```
+
+`php artisan storage:link` wajib dijalankan agar gambar dan file modul bisa diakses dari web. Batas upload PHP diatur di `php.ini` dan `public/.user.ini` (25 MB per file, 100 MB per request). Jika hosting mengabaikan `.user.ini`, sesuaikan lewat panel PHP hosting.
 
 Buat akun admin pertama lewat tinker atau seeder yang tersedia, lalu jalankan server pengembangan:
 

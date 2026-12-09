@@ -6,9 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\ModuleRequest;
 use App\Http\Resources\V1\ModuleResource;
 use App\Models\Module;
+use App\Models\ModuleFile;
+use App\Services\ModuleFileService;
 
 class ModuleController extends Controller
 {
+    public function __construct(private ModuleFileService $moduleFiles) {}
+
     public function index()
     {
         $query = Module::with('subject')->latest();
@@ -30,27 +34,46 @@ class ModuleController extends Controller
 
     public function store(ModuleRequest $request)
     {
-        $module = Module::create($request->validated());
-        $module->load('subject');
+        $module = Module::create($request->safe()->except(['files', 'remove_files']));
+        $this->moduleFiles->store($module, $request->file('files', []));
+        $module->load(['subject', 'files']);
+
         return (new ModuleResource($module))->response()->setStatusCode(201);
     }
 
     public function show(Module $module)
     {
         $module->load('subject');
+
         return new ModuleResource($module);
     }
 
     public function update(ModuleRequest $request, Module $module)
     {
-        $module->update($request->validated());
-        $module->load('subject');
+        $module->update($request->safe()->except(['files', 'remove_files']));
+
+        $this->moduleFiles->removeByIds($module, $request->input('remove_files', []));
+        $this->moduleFiles->store($module, $request->file('files', []));
+
+        $module->load(['subject', 'files']);
+
         return new ModuleResource($module);
     }
 
     public function destroy(Module $module)
     {
+        $this->moduleFiles->deleteAll($module);
         $module->delete();
+
         return response()->json(['message' => 'Modul dihapus.']);
+    }
+
+    public function destroyFile(Module $module, ModuleFile $file)
+    {
+        abort_unless((int) $file->module_id === (int) $module->id, 404);
+
+        $this->moduleFiles->delete($file);
+
+        return response()->json(['message' => 'File modul dihapus.']);
     }
 }

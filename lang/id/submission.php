@@ -54,6 +54,7 @@ return [
     'module_deadline' => 'Deadline:',
     'module_expired_msg' => '⛔ Tenggat waktu telah berakhir! Modul ini sudah ditutup.',
     'module_img_alt' => 'Gambar Tugas',
+    'module_files' => 'File Modul',
 
     // Upload stages
     'stage_validating' => 'Memvalidasi data...',

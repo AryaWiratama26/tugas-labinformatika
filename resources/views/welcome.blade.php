@@ -198,10 +198,10 @@
                     <!-- Keterangan Modul Container -->
                     <div id="module-description-container" class="hidden p-4 rounded-2xl bg-blue-50/50 border border-blue-100 text-sm">
                         <div class="flex items-start space-x-3 text-blue-800">
-                            <i class="ph-fill ph-info text-xl mt-0.5 text-blue-500"></i>
-                            <div>
+                            <i class="ph-fill ph-info text-xl mt-0.5 text-blue-500 flex-shrink-0"></i>
+                            <div class="min-w-0 flex-1">
                                 <p class="font-semibold mb-1">{{ __('submission.task_info') }}</p>
-                                <p id="module-description-text" class="text-blue-900/80 leading-relaxed"></p>
+                                <p id="module-description-text" class="text-blue-900/80 leading-relaxed whitespace-pre-line break-words [overflow-wrap:anywhere]"></p>
                             </div>
                         </div>
                     </div>
@@ -398,6 +398,15 @@
         const moduleDescText = document.getElementById('module-description-text');
         let modulesData = [];
 
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
         async function loadModules(subjectId, preSelectModuleId = null) {
             moduleSelect.innerHTML = '<option value="" disabled selected>' + __lang.loading_modules + '</option>';
             moduleSelect.disabled = true;
@@ -455,7 +464,7 @@
                     moduleDescContainer.classList.remove('hidden');
                     moduleDescContainer.classList.remove('bg-blue-50/50', 'border-blue-100');
                     moduleDescContainer.classList.add('bg-red-50/50', 'border-red-100');
-                } else if (selectedModule.description || selectedModule.image_url) {
+                } else if (selectedModule.description || selectedModule.image_url || (selectedModule.files && selectedModule.files.length)) {
                     let content = '';
                     if (selectedModule.description) {
                         content += selectedModule.description;
@@ -463,8 +472,22 @@
                     if (selectedModule.deadline) {
                         content += '<br><span class="text-blue-600 text-xs mt-1 inline-block">⏰ ' + __lang.module_deadline + ' ' + selectedModule.deadline + '</span>';
                     }
+                    if (selectedModule.files && selectedModule.files.length) {
+                        content += '<div class="mt-3 pt-3 border-t border-blue-100">'
+                            + '<p class="font-semibold text-xs text-blue-900 mb-1.5">' + escapeHtml(__lang.module_files) + '</p>'
+                            + '<div class="space-y-1.5">'
+                            + selectedModule.files.map(f =>
+                                '<a href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener" class="flex items-center gap-2 min-w-0 rounded-lg bg-white/70 border border-blue-100 px-2.5 py-1.5 text-xs text-[#193CB8] hover:bg-white hover:border-[#193CB8]/40 transition-all">'
+                                + '<i class="ph ph-file-text flex-shrink-0"></i>'
+                                + '<span class="truncate flex-1">' + escapeHtml(f.name) + '</span>'
+                                + '<span class="text-black/40 flex-shrink-0">' + escapeHtml(f.size) + '</span>'
+                                + '<i class="ph ph-download-simple flex-shrink-0"></i>'
+                                + '</a>'
+                            ).join('')
+                            + '</div></div>';
+                    }
                     if (selectedModule.image_url) {
-                        content += '<div class="mt-3 pt-3 border-t border-blue-100"><img src="' + selectedModule.image_url + '" alt="' + __lang.module_img_alt + '" class="rounded-xl max-h-64 w-full object-contain bg-white border border-blue-100"></div>';
+                        content += '<div class="mt-3 pt-3 border-t border-blue-100"><img src="' + escapeHtml(selectedModule.image_url) + '" alt="' + escapeHtml(__lang.module_img_alt) + '" class="rounded-xl max-h-64 max-w-full object-contain bg-white border border-blue-100"></div>';
                     }
                     moduleDescText.innerHTML = content;
                     moduleDescContainer.classList.remove('hidden');

@@ -54,6 +54,7 @@ return [
     'module_deadline' => 'Deadline:',
     'module_expired_msg' => '⛔ Deadline has passed! This module is closed.',
     'module_img_alt' => 'Assignment Image',
+    'module_files' => 'Module Files',
 
     // Upload stages
     'stage_validating' => 'Validating data...',
