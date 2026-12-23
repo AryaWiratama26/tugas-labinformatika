@@ -2,10 +2,10 @@
 
 Base URL: `http://domain-anda/api/v1`
 Auth: header `X-API-KEY: <key>` (atau `Authorization: Bearer <key>`).
-Semua response JSON. List dipaginasi Laravel (`data`, `links`, `meta`), atur jumlahnya dengan `?per_page=` (bawaan 20, maks 100).
+Semua respons JSON, termasuk error. List dipaginasi Laravel (`data`, `links`, `meta`), atur jumlahnya dengan `?per_page=` (bawaan 20, maks 100).
 
 ## 1. Dapat Key
-- Admin panel: buka **API Keys** → isi nama → **Buat Key** → salin key yang muncul (cuma sekali).
+- Admin panel: buka **API Key** → isi nama → **Buat Key** → salin key yang muncul (cuma sekali).
 - Atau CLI: `php artisan api:key-generate --name="SIMBA-FT"` → revoke: `php artisan api:key-revoke {id|prefix}` → list: `php artisan api:key-list`.
 
 ## 2. Health (tanpa key)
@@ -13,21 +13,52 @@ Semua response JSON. List dipaginasi Laravel (`data`, `links`, `meta`), atur jum
 
 ## 3. Endpoints (butuh key)
 
+Ringkasan operasi:
+
+| Data | Tambah | Lihat | Ubah | Hapus |
+|---|---|---|---|---|
+| Matkul `/subjects` | ya | ya | ya | ya |
+| Modul `/modules` | ya | ya | ya | ya, juga per lampiran |
+| Kelas `/classes` | ya | ya | ya | ya |
+| Pengumpulan `/submissions` | ya | ya | nilai, feedback, arsip, dan data kelompok | ya |
+
+Nama, NIM, dan file pada pengumpulan individu tidak bisa diubah lewat API. Hapus lalu kirim ulang.
+
+Kolom `Ubah` bisa `PUT` atau `PATCH`, dan cukup kirim field yang berubah. Tambah berhasil membalas `201`, sisanya `200`.
+
 | Metode | Endpoint | Fungsi |
 |---|---|---|
-| GET/POST | `/subjects`, `/subjects/{id}` | List/tambah/lihat/ubah/hapus matkul (`?visibility=visible|hidden|all`) |
-| PUT/PATCH/DELETE | `/subjects/{id}` | Ubah (termasuk `is_hidden` buat arsip)/hapus matkul |
-| GET | `/subjects/{subject}/modules` | Modul per matkul (`?visibility=`) |
-| GET/POST | `/modules`, `/modules/{id}` (+PUT/PATCH/DELETE) | CRUD modul (filter `?subject_id=&search=&visibility=`), terima `files[]` dan `remove_files[]` (multipart), jenis tugas lewat `submission_type`, `min_members`, `max_members` |
-| DELETE | `/modules/{module}/files/{file}` | Hapus satu lampiran file modul |
-| GET/POST | `/classes`, `/classes/{id}` (+PUT/PATCH/DELETE) | CRUD kelas (filter `?search=&visibility=`) |
-| GET | `/submissions?search=&subject_id=&module_id=&lab_class_id=&graded=1&visibility=visible&type=group&nim=` | Siapa ngumpulin + nilai (`visibility`: `visible` default, `hidden`, `all`; `type`: `individual`/`group`; `nim`: persis, sebagai pengumpul atau anggota) |
-| POST | `/submissions` | **Upload tugas** (multipart), field `subject_id`, `module_id`, `lab_class_id`, `student_name`, `student_nim`, `assignment_file` (PDF/ZIP/DOCX, maks 20MB). Tugas kelompok: tambah `group_name` dan `members[]` |
-| GET | `/submissions/{id}` | Detail + relasi subject/module/labClass |
-| PUT/PATCH | `/submissions/{id}` | Update nilai/arsip: `{ "score": 85, "feedback": "...", "is_hidden": false }` |
+| GET | `/subjects` | Daftar matkul (`?visibility=visible`, `hidden`, atau `all`) |
+| POST | `/subjects` | Tambah: `name` (wajib), `code`, `is_hidden` |
+| GET, PUT/PATCH, DELETE | `/subjects/{id}` | Lihat, ubah, hapus satu matkul |
+| GET | `/subjects/{id}/modules` | Modul per matkul (`?visibility=`) |
+| GET | `/modules` | Daftar modul (`?subject_id=&search=&visibility=`) |
+| POST | `/modules` | Tambah: `subject_id` dan `name` (wajib), `description`, `deadline`, `is_hidden`, `submission_type`, `min_members`, `max_members`, `files[]` |
+| GET, PUT/PATCH, DELETE | `/modules/{id}` | Lihat, ubah, hapus satu modul. Saat mengubah, `remove_files[]` berisi ID lampiran yang dihapus |
+| DELETE | `/modules/{id}/files/{file}` | Hapus satu lampiran modul |
+| GET | `/classes` | Daftar kelas (`?search=&visibility=`) |
+| POST | `/classes` | Tambah: `name` (wajib), `is_hidden` |
+| GET, PUT/PATCH, DELETE | `/classes/{id}` | Lihat, ubah, hapus satu kelas |
+| GET | `/submissions` | Daftar pengumpulan dan nilainya, lihat filter di bawah |
+| POST | `/submissions` | **Upload tugas** (multipart): `subject_id`, `module_id`, `lab_class_id`, `student_name`, `student_nim`, `assignment_file` (PDF/ZIP/DOCX, maks 20MB). Tugas kelompok: tambah `group_name` dan `members[]` |
+| GET | `/submissions/{id}` | Detail beserta matkul, modul, dan kelasnya |
+| PUT/PATCH | `/submissions/{id}` | Ubah nilai atau arsip: `{ "score": 85, "feedback": "...", "is_hidden": false }` |
 | PUT | `/submissions/{id}/members` | Perbaiki data kelompok: `{ "group_name", "student_name", "student_nim", "members": [{ "name", "nim" }] }` |
-| POST | `/submissions/bulk` | Bulk: `{ "ids": [1,2], "action": "hide|unhide|delete|grade", "score": 90, "feedback": "..." }` |
+| POST | `/submissions/bulk` | Aksi massal: `{ "ids": [1,2], "action": "grade", "score": 90, "feedback": "..." }`. `action`: `hide`, `unhide`, `delete`, atau `grade` |
 | DELETE | `/submissions/{id}` | Hapus data, file Drive dipindah ke Sampah |
+
+Filter `GET /submissions`, bisa digabung:
+
+| Parameter | Isi |
+|---|---|
+| `search` | Sebagian nama atau NIM, termasuk anggota dan nama kelompok |
+| `nim` | NIM persis, sebagai pengumpul atau anggota |
+| `subject_id`, `module_id`, `lab_class_id` | ID data terkait |
+| `graded` | `1` sudah dinilai, `0` belum. Revisi lama kelompok ikut tampil, cek `group.is_latest` |
+| `type` | `individual` atau `group` |
+| `visibility` | `visible` (bawaan), `hidden`, atau `all` |
+
+**Mengubah modul sambil mengirim file:** pakai `POST` dengan field `_method=PUT`. PHP tidak membaca isi multipart pada `PUT`, jadi permintaannya berhasil tapi tidak ada yang berubah.
 
 `score`: 0–100, boleh desimal. `feedback`: maks 5000 char. Pada bulk `grade`, `feedback` yang kosong tidak mengubah feedback lama.
 
@@ -128,6 +159,13 @@ curl -X POST -H "X-API-KEY: $KEY" \
   -F "files[]=@/path/modul-1.pdf" \
   -F "files[]=@/path/latihan.zip" \
   http://localhost:8000/api/v1/modules
+
+# Ubah modul sambil menambah lampiran (POST + _method=PUT)
+curl -X POST -H "X-API-KEY: $KEY" \
+  -F "_method=PUT" \
+  -F "name=Modul 1 (revisi)" \
+  -F "files[]=@/path/tambahan.pdf" \
+  http://localhost:8000/api/v1/modules/1
 
 # Hapus satu lampiran modul
 curl -X DELETE -H "X-API-KEY: $KEY" \
