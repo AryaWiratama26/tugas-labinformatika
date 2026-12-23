@@ -316,7 +316,7 @@ class GroupSubmissionTest extends TestCase
         $this->admin();
 
         $this->get(route('admin.submissions.edit', $submission))->assertOk()
-            ->assertSee('Nilai khusus anggota')->assertSee('Data Kelompok');
+            ->assertSee('Bedakan nilai anggota')->assertSee('Perbaiki data kelompok');
 
         $this->put(route('admin.submissions.update', $submission), [
             'score' => '85', 'feedback' => '', 'member_scores' => [$leader->id => '', $member->id => '70'],

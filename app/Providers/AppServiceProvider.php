@@ -3,10 +3,12 @@
 namespace App\Providers;
 
 use App\Contracts\DriveUploader;
+use App\Models\Submission;
 use App\Services\GoogleDriveUploader;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 
@@ -19,6 +21,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        View::composer('layouts.admin', function ($view) {
+            $view->with('navUngradedCount', Submission::visible()->ungraded()->count());
+        });
+
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->header('X-API-KEY') ?: $request->ip());
         });

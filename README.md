@@ -16,7 +16,9 @@ Dibangun dengan Laravel 12 + MySQL + Google Drive API.
 - Dwibahasa Indonesia dan Inggris
 
 **Panel admin**
-- Dashboard dengan langkah awal, ringkasan, dan pengingat tugas yang belum dinilai
+- Beranda berisi langkah awal, tugas yang belum dinilai per modul, tenggat terdekat, dan link form untuk dibagikan
+- Penilaian berurutan: file tampil di samping kolom nilai, dan setelah disimpan tugas berikutnya langsung terbuka
+- Halaman Panduan di dalam panel untuk admin baru
 - Kelola mata kuliah, modul (dengan tenggat dan gambar), dan kelas lab
 - Daftar pengumpulan dengan pencarian, filter (matkul, modul, kelas, status nilai, status tampil), dan pengurutan
 - Penilaian dan umpan balik per pengumpulan, dengan nilai khusus per anggota untuk tugas kelompok
@@ -80,7 +82,7 @@ Buka `http://localhost:8000` untuk form pengumpulan dan `http://localhost:8000/l
 ## Alur kerja admin baru
 
 1. Tambah mata kuliah di menu Mata Kuliah
-2. Tambah modul beserta tenggat dan jenis pengumpulannya (individu atau kelompok) di menu Modul Praktikum
+2. Tambah modul beserta tenggat dan jenis pengumpulannya (individu atau kelompok) di menu Modul & Tenggat
 3. Tambah kelas di menu Kelas Lab
 4. Bagikan tautan form (`/`) ke praktikan
 5. Nilai pengumpulan yang masuk, arsipkan yang sudah selesai, ekspor CSV bila perlu rekap

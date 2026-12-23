@@ -68,12 +68,14 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::post('classes/bulk', [LabClassController::class, 'bulkDestroy'])->name('classes.bulk');
     Route::resource('classes', LabClassController::class)->parameters(['classes' => 'labClass'])->except('show');
     Route::get('submissions', [AdminSubmissionController::class, 'index'])->name('submissions.index');
+    Route::get('submissions/next', [AdminSubmissionController::class, 'next'])->name('submissions.next');
     Route::get('submissions/export', [AdminSubmissionController::class, 'export'])->name('submissions.export');
     Route::post('submissions/bulk', [AdminSubmissionController::class, 'bulk'])->name('submissions.bulk');
     Route::get('submissions/{submission}/grade', [AdminSubmissionController::class, 'edit'])->name('submissions.edit');
     Route::put('submissions/{submission}/grade', [AdminSubmissionController::class, 'update'])->name('submissions.update');
     Route::put('submissions/{submission}/members', [AdminSubmissionController::class, 'updateMembers'])->name('submissions.members');
     Route::delete('submissions/{submission}', [AdminSubmissionController::class, 'destroy'])->name('submissions.destroy');
+    Route::view('help', 'admin.help')->name('help.index');
     Route::get('api-keys', [ApiKeyController::class, 'index'])->name('api-keys.index');
     Route::post('api-keys', [ApiKeyController::class, 'store'])->name('api-keys.store');
     Route::post('api-keys/{apiKey}/revoke', [ApiKeyController::class, 'revoke'])->name('api-keys.revoke');

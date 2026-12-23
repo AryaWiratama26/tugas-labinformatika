@@ -12,13 +12,13 @@
             <input type="radio" name="submission_type" value="{{ $value }}" {{ $selectedType === $value ? 'checked' : '' }} {{ $typeLocked ? 'disabled' : '' }} class="mt-1 accent-[#193CB8]">
             <span>
                 <span class="flex items-center gap-1.5 text-sm font-semibold"><i class="ph {{ $icon }} text-[#193CB8]"></i>{{ $label }}</span>
-                <span class="block text-xs text-black/50 mt-0.5">{{ $desc }}</span>
+                <span class="block text-xs text-black/60 mt-0.5">{{ $desc }}</span>
             </span>
         </label>
         @endforeach
     </div>
     @if($typeLocked)
-    <p class="text-xs text-black/40 mt-1.5 ml-1">Jenis terkunci karena sudah ada tugas yang masuk.</p>
+    <p class="text-xs text-black/60 mt-1.5 ml-1">Jenis terkunci karena sudah ada tugas yang masuk.</p>
     @endif
     @error('submission_type') <p class="text-red-500 text-xs mt-1 ml-1">{{ $message }}</p> @enderror
 
@@ -26,13 +26,13 @@
         <div class="grid grid-cols-2 gap-3">
             @foreach(['min_members' => ['Jumlah minimal', 2], 'max_members' => ['Jumlah maksimal', 5]] as $field => [$label, $default])
             <div>
-                <label for="{{ $field }}" class="block text-xs font-semibold text-black/50 ml-1 mb-1.5">{{ $label }}</label>
+                <label for="{{ $field }}" class="block text-xs font-semibold text-black/60 ml-1 mb-1.5">{{ $label }}</label>
                 <input type="number" id="{{ $field }}" name="{{ $field }}" min="2" max="{{ \App\Services\GroupService::MAX_SIZE }}" required value="{{ old($field, $module?->$field ?? $default) }}" class="w-full px-4 py-3 rounded-2xl bg-white border border-black/10 focus:border-[#193CB8] focus:outline-none focus:ring-4 focus:ring-[#193CB8]/10 transition-all">
                 @error($field) <p class="text-red-500 text-xs mt-1 ml-1">{{ $message }}</p> @enderror
             </div>
             @endforeach
         </div>
-        <p class="text-xs text-black/40 mt-1.5 ml-1">Jumlah orang per kelompok, sudah termasuk ketua.</p>
+        <p class="text-xs text-black/60 mt-1.5 ml-1">Jumlah orang per kelompok, sudah termasuk ketua.</p>
     </fieldset>
 </div>
 

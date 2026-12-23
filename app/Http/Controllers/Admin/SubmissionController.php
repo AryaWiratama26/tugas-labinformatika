@@ -11,6 +11,8 @@ use App\Models\Module;
 use App\Services\DeletionService;
 use App\Services\GroupService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -27,6 +29,9 @@ class SubmissionController extends Controller
 
     private const PER_PAGES = [10, 20, 50];
 
+    /** Parameter daftar yang dibawa ke halaman nilai, supaya admin kembali ke posisi semula. */
+    private const LIST_PARAMS = ['search', 'subject_id', 'module_id', 'lab_class_id', 'type', 'graded', 'visibility', 'sort', 'per_page', 'page'];
+
     public function __construct(
         private DeletionService $deletion,
         private GroupService $groups,
@@ -35,8 +40,9 @@ class SubmissionController extends Controller
     public function index(Request $request)
     {
         $query = Submission::with(['subject', 'module', 'labClass', 'members'])->withRevisionStatus();
-        $this->applyFilters($query, $request);
-        $this->applySort($query, $request->input('sort', 'latest'));
+        $listParams = $this->listParams($request);
+        $this->applyFilters($query, $listParams);
+        $this->applySort($query, $listParams['sort'] ?? 'latest');
 
         $perPage = (int) $request->input('per_page', 20);
         if (! in_array($perPage, self::PER_PAGES, true)) {
@@ -44,30 +50,56 @@ class SubmissionController extends Controller
         }
 
         $submissions = $query->paginate($perPage)->withQueryString();
+        if ($submissions->isEmpty() && $submissions->currentPage() > 1) {
+            // Halaman terakhir bisa kosong setelah isinya dihapus atau diarsipkan
+            return redirect($submissions->url($submissions->lastPage()));
+        }
         $subjects = Subject::orderBy('name')->get();
         $modules = Module::with('subject')->orderBy('name')->get();
         $classes = LabClass::orderBy('name')->get();
-        $hiddenCount = Submission::hidden()->count();
+        $tabs = $this->tabs($listParams);
 
         return view('admin.submissions.index', compact(
-            'submissions', 'subjects', 'modules', 'classes', 'hiddenCount'
+            'submissions', 'subjects', 'modules', 'classes', 'tabs', 'listParams'
         ));
     }
 
-    public function edit(Submission $submission)
+    /**
+     * Pintu masuk antrean: langsung buka tugas pertama yang belum dinilai.
+     */
+    public function next(Request $request)
+    {
+        $params = $this->listParams($request);
+        $first = $this->queue($params)->first();
+
+        return $first
+            ? redirect()->route('admin.submissions.edit', [$first] + $params)
+            : redirect()->route('admin.submissions.index', $params)->with('success', 'Semua tugas di sini sudah dinilai.');
+    }
+
+    public function edit(Request $request, Submission $submission)
     {
         $submission->load(['subject', 'module', 'labClass', 'members']);
-        return view('admin.submissions.edit', compact('submission'));
+        $listParams = $this->listParams($request);
+        $queue = $this->queue($listParams, $submission);
+        $nextId = $this->nextInQueue($queue, $submission);
+        $remaining = $queue->reject(fn ($id) => $id === $submission->id)->count();
+
+        return view('admin.submissions.edit', compact('submission', 'listParams', 'nextId', 'remaining'));
     }
 
     public function update(Request $request, Submission $submission)
     {
         $request->validate([
-            'score' => 'nullable|numeric|min:0|max:100',
+            'score' => ($request->boolean('next') ? 'required' : 'nullable').'|numeric|min:0|max:100',
             'feedback' => 'nullable|string|max:5000',
             'member_scores' => 'sometimes|array',
             'member_scores.*' => 'nullable|numeric|min:0|max:100',
-        ]);
+        ], ['score.required' => 'Isi nilainya dulu, atau pilih "Lewati" untuk menilai nanti.']);
+
+        $listParams = $this->listParams($request);
+        // Dihitung sebelum disimpan, selagi tugas ini masih punya posisi di antrean
+        $nextId = $this->nextInQueue($this->queue($listParams, $submission), $submission);
 
         $submission->forceFill([
             'score' => $request->score,
@@ -92,8 +124,15 @@ class SubmissionController extends Controller
             $submission->save();
         });
 
-        return redirect()->route('admin.submissions.index')
-            ->with('success', "Nilai untuk {$submission->student_name} berhasil disimpan.");
+        $name = $submission->isGroup() ? $submission->group_name : $submission->student_name;
+        $message = "Nilai untuk {$name} berhasil disimpan.";
+
+        if ($request->boolean('next') && $nextId) {
+            return redirect()->route('admin.submissions.edit', [$nextId] + $listParams)->with('success', $message);
+        }
+
+        return redirect()->route('admin.submissions.index', $listParams)
+            ->with('success', $request->boolean('next') ? $message.' Tidak ada lagi yang perlu dinilai di sini.' : $message);
     }
 
     public function updateMembers(Request $request, Submission $submission)
@@ -110,7 +149,7 @@ class SubmissionController extends Controller
             throw $e->errorBag('members');
         }
 
-        return redirect()->route('admin.submissions.edit', $submission)
+        return redirect()->route('admin.submissions.edit', [$submission] + $this->listParams($request))
             ->with('success', 'Data kelompok berhasil diperbarui.');
     }
 
@@ -140,14 +179,19 @@ class SubmissionController extends Controller
         };
 
         $messages = [
-            'hide' => "{$count} tugas disembunyikan dari daftar.",
-            'unhide' => "{$count} tugas ditampilkan kembali.",
+            'hide' => "{$count} tugas dipindahkan ke Arsip.",
+            'unhide' => "{$count} tugas dikembalikan dari Arsip.",
             'grade' => "Nilai {$count} tugas berhasil disimpan.",
             'delete' => "{$count} tugas dihapus permanen.",
         ];
 
-        return redirect()->route('admin.submissions.index')
+        $response = redirect()->back(fallback: route('admin.submissions.index'))
             ->with('success', $messages[$request->input('action')]);
+
+        // Arsip tidak merusak apa pun, jadi cukup tombol "Urungkan" tanpa dialog konfirmasi
+        return $request->input('action') === 'hide'
+            ? $response->with('undo', ['url' => route('admin.submissions.bulk'), 'action' => 'unhide', 'ids' => $ids])
+            : $response;
     }
 
     public function export(Request $request)
@@ -158,9 +202,9 @@ class SubmissionController extends Controller
             $ids = is_array($request->input('ids')) ? $request->input('ids') : explode(',', $request->input('ids'));
             $query->whereIn('id', $ids);
         } else {
-            $this->applyFilters($query, $request);
+            $this->applyFilters($query, $this->listParams($request));
         }
-        $this->applySort($query, $request->input('sort', 'latest'));
+        $this->applySort($query, $this->listParams($request)['sort'] ?? 'latest');
 
         $submissions = $query->get();
         $filename = 'rekap_tugas_'.now()->format('Ymd_His').'.csv';
@@ -206,31 +250,97 @@ class SubmissionController extends Controller
     {
         $this->deletion->deleteSubmissions([$submission->id]);
 
-        return redirect()->route('admin.submissions.index')
-            ->with('success', 'Data pengumpulan berhasil dihapus.');
+        return redirect()->back(fallback: route('admin.submissions.index'))
+            ->with('success', "Tugas {$submission->student_name} sudah dihapus.");
     }
 
-    private function applyFilters($query, Request $request): void
+    /**
+     * @return array<string, string>
+     */
+    private function listParams(Request $request): array
     {
-        if ($request->filled('search')) {
-            $query->search((string) $request->string('search'));
+        return array_filter(
+            $request->only(self::LIST_PARAMS),
+            fn ($value) => is_scalar($value) && (string) $value !== '',
+        );
+    }
+
+    /**
+     * ID tugas yang belum dinilai, urut seperti di daftar. $current selalu ikut kalau
+     * masih cocok dengan filternya, supaya "berikutnya" dihitung dari posisinya.
+     */
+    private function queue(array $params, ?Submission $current = null): Collection
+    {
+        $query = Submission::query();
+        $this->applyFilters($query, Arr::except($params, 'graded'));
+        $query->where(function ($q) use ($current) {
+            $q->where(fn ($ungraded) => $ungraded->ungraded());
+            if ($current) {
+                $q->orWhere('submissions.id', $current->id);
+            }
+        });
+        $this->applySort($query, $params['sort'] ?? 'latest');
+
+        return $query->pluck('id');
+    }
+
+    private function nextInQueue(Collection $queue, Submission $current): ?int
+    {
+        $position = $queue->search($current->id);
+        $others = $position === false
+            ? $queue
+            : $queue->slice($position + 1)->concat($queue->take($position));
+
+        return $others->first();
+    }
+
+    /**
+     * @return array<int, array{label: string, params: array<string, string>, count: int, active: bool}>
+     */
+    private function tabs(array $params): array
+    {
+        $base = Arr::except($params, ['graded', 'visibility', 'page']);
+        $definitions = [
+            ['Semua', []],
+            ['Belum dinilai', ['graded' => '0']],
+            ['Sudah dinilai', ['graded' => '1']],
+            ['Arsip', ['visibility' => 'hidden']],
+        ];
+        $current = Arr::only($params, ['graded', 'visibility']);
+        if (($current['visibility'] ?? null) === 'visible') {
+            unset($current['visibility']);
         }
 
-        $query->ofType($request->input('type'));
+        return array_map(function ($definition) use ($base, $current) {
+            [$label, $state] = $definition;
+            $query = Submission::query();
+            $this->applyFilters($query, $base + $state);
+
+            return ['label' => $label, 'params' => $base + $state, 'count' => $query->count(), 'active' => $current == $state];
+        }, $definitions);
+    }
+
+    private function applyFilters($query, array $params): void
+    {
+        if (isset($params['search'])) {
+            $query->search((string) $params['search']);
+        }
+
+        $query->ofType($params['type'] ?? null);
 
         foreach (['subject_id', 'module_id', 'lab_class_id'] as $filter) {
-            if ($request->filled($filter)) {
-                $query->where($filter, $request->input($filter));
+            if (isset($params[$filter])) {
+                $query->where($filter, $params[$filter]);
             }
         }
 
-        if ($request->input('graded') === '1') {
-            $query->whereNotNull('score');
-        } elseif ($request->input('graded') === '0') {
-            $query->whereNull('score');
-        }
+        match ((string) ($params['graded'] ?? '')) {
+            '1' => $query->whereNotNull('score'),
+            '0' => $query->ungraded(),
+            default => null,
+        };
 
-        match ($request->input('visibility', 'visible')) {
+        match ($params['visibility'] ?? 'visible') {
             'hidden' => $query->hidden(),
             'all' => null,
             default => $query->visible(),
@@ -240,12 +350,12 @@ class SubmissionController extends Controller
     private function applySort($query, string $sort): void
     {
         match ($sort) {
-            'oldest' => $query->oldest(),
+            'oldest' => $query->oldest()->orderBy('id'),
             'name' => $query->orderBy('student_name')->orderBy('id'),
             'nim' => $query->orderBy('student_nim')->orderBy('id'),
             'score_desc' => $query->orderByRaw('score IS NULL, score DESC')->orderBy('id'),
             'score_asc' => $query->orderByRaw('score IS NULL, score ASC')->orderBy('id'),
-            default => $query->latest(),
+            default => $query->latest()->orderByDesc('id'),
         };
     }
 

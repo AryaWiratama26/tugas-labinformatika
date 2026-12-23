@@ -3,13 +3,13 @@
 @section('title', 'Tambah Kelas Lab')
 
 @section('content')
-<div class="max-w-2xl bg-white rounded-3xl border border-black/5 shadow-sm p-8">
+<div class="max-w-2xl bg-white rounded-3xl border border-black/5 shadow-sm p-5 lg:p-8">
     <form action="{{ route('admin.classes.store') }}" method="POST" class="space-y-6">
         @csrf
         
         <div>
-            <label class="block text-sm font-semibold text-black/80 ml-1 mb-2">Nama Kelas (Contoh: 1233D)</label>
-            <input type="text" name="name" value="{{ old('name') }}" required class="w-full px-4 py-3 rounded-2xl bg-white border border-black/10 focus:border-[#193CB8] focus:outline-none focus:ring-4 focus:ring-[#193CB8]/10 transition-all">
+            <label for="f-name" class="block text-sm font-semibold text-black/80 ml-1 mb-2">Nama Kelas (Contoh: 1233D)</label>
+            <input id="f-name" type="text" name="name" value="{{ old('name') }}" required class="w-full px-4 py-3 rounded-2xl bg-white border border-black/10 focus:border-[#193CB8] focus:outline-none focus:ring-4 focus:ring-[#193CB8]/10 transition-all">
             @error('name') <p class="text-red-500 text-xs mt-1 ml-1">{{ $message }}</p> @enderror
         </div>
 

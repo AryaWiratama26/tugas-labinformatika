@@ -19,4 +19,9 @@ class LabClass extends Model
     {
         return $query->where('is_hidden', true);
     }
+
+    public function submissions()
+    {
+        return $this->hasMany(Submission::class);
+    }
 }

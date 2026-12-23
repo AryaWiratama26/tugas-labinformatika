@@ -19,7 +19,7 @@ class ModuleController extends Controller
 
     public function index(Request $request)
     {
-        $query = Module::with('subject')->latest();
+        $query = Module::with('subject')->withCount(['submissions', 'submissions as ungraded_count' => fn ($q) => $q->visible()->ungraded()])->latest();
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
                 $q->where('name', 'like', '%'.$request->search.'%')
@@ -36,9 +36,10 @@ class ModuleController extends Controller
         };
         $modules = $query->get();
         $subjects = Subject::orderBy('name')->get();
+        $activeCount = Module::visible()->count();
         $hiddenCount = Module::hidden()->count();
 
-        return view('admin.modules.index', compact('modules', 'subjects', 'hiddenCount'));
+        return view('admin.modules.index', compact('modules', 'subjects', 'activeCount', 'hiddenCount'));
     }
 
     public function bulkDestroy(Request $request)
@@ -65,7 +66,7 @@ class ModuleController extends Controller
             'delete' => "{$count} modul beserta tugasnya dihapus.",
         ];
 
-        return redirect()->route('admin.modules.index')->with('success', $messages[$action]);
+        return redirect()->back(fallback: route('admin.modules.index'))->with('success', $messages[$action]);
     }
 
     public function create()

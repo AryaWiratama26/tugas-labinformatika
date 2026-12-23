@@ -13,7 +13,7 @@ class LabClassController extends Controller
 
     public function index(Request $request)
     {
-        $query = LabClass::latest();
+        $query = LabClass::withCount('submissions')->latest();
         if ($request->filled('search')) {
             $query->where('name', 'like', '%'.$request->search.'%');
         }
@@ -23,9 +23,10 @@ class LabClassController extends Controller
             default => $query->visible(),
         };
         $classes = $query->get();
+        $activeCount = LabClass::visible()->count();
         $hiddenCount = LabClass::hidden()->count();
 
-        return view('admin.classes.index', compact('classes', 'hiddenCount'));
+        return view('admin.classes.index', compact('classes', 'activeCount', 'hiddenCount'));
     }
 
     public function bulkDestroy(Request $request)
@@ -52,7 +53,7 @@ class LabClassController extends Controller
             'delete' => "{$count} kelas beserta tugasnya dihapus.",
         ];
 
-        return redirect()->route('admin.classes.index')->with('success', $messages[$action]);
+        return redirect()->back(fallback: route('admin.classes.index'))->with('success', $messages[$action]);
     }
 
     public function create()

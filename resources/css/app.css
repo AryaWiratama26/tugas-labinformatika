@@ -4,8 +4,75 @@
 @source '../../storage/framework/views/*.php';
 @source '../**/*.blade.php';
 @source '../**/*.js';
+@source '../../public/js/*.js';
 
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+@layer components {
+    .field {
+        @apply w-full px-3.5 py-2.5 text-sm rounded-xl bg-white border border-black/15 transition-colors;
+        @apply focus:border-[#193CB8] focus:outline-none focus:ring-4 focus:ring-[#193CB8]/10;
+    }
+
+    .field-label {
+        @apply block text-sm font-semibold text-black/80 mb-1.5;
+    }
+
+    .card {
+        @apply bg-white rounded-3xl border border-black/5 shadow-sm;
+    }
+
+    /* Di layar kecil tiap baris jadi kartu, supaya nilai dan tombol aksi tidak terpotong. */
+    .table-cards {
+        @apply w-full text-left border-collapse;
+    }
+
+    .table-cards th {
+        @apply px-4 py-3 text-xs font-semibold text-black/60 bg-gray-50;
+    }
+
+    .table-cards td {
+        @apply px-4 py-3.5 align-middle;
+    }
+
+    .table-cards tbody tr {
+        @apply border-t border-black/5;
+    }
+
+    @media (width < 48rem) {
+        .table-cards,
+        .table-cards tbody,
+        .table-cards tr,
+        .table-cards td {
+            display: block;
+        }
+
+        .table-cards thead {
+            display: none;
+        }
+
+        .table-cards tbody tr {
+            @apply relative py-4 px-4;
+        }
+
+        .table-cards td {
+            @apply p-0 mt-1.5;
+        }
+
+        .table-cards td[data-label]::before {
+            content: attr(data-label) ': ';
+            @apply text-xs text-black/60;
+        }
+
+        .table-cards .cell-check {
+            @apply absolute right-4 top-4 m-0;
+        }
+
+        .table-cards .cell-actions {
+            @apply mt-3 text-left;
+        }
+    }
 }

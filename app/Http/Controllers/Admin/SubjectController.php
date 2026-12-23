@@ -13,7 +13,7 @@ class SubjectController extends Controller
 
     public function index(Request $request)
     {
-        $query = Subject::latest();
+        $query = Subject::withCount(['modules', 'submissions'])->latest();
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
                 $q->where('name', 'like', '%'.$request->search.'%')
@@ -26,9 +26,10 @@ class SubjectController extends Controller
             default => $query->visible(),
         };
         $subjects = $query->get();
+        $activeCount = Subject::visible()->count();
         $hiddenCount = Subject::hidden()->count();
 
-        return view('admin.subjects.index', compact('subjects', 'hiddenCount'));
+        return view('admin.subjects.index', compact('subjects', 'activeCount', 'hiddenCount'));
     }
 
     public function bulkDestroy(Request $request)
@@ -55,7 +56,7 @@ class SubjectController extends Controller
             'delete' => "{$count} mata kuliah beserta modul dan tugasnya dihapus.",
         ];
 
-        return redirect()->route('admin.subjects.index')->with('success', $messages[$action]);
+        return redirect()->back(fallback: route('admin.subjects.index'))->with('success', $messages[$action]);
     }
 
     public function create()
@@ -70,9 +71,11 @@ class SubjectController extends Controller
             'code' => 'nullable|string|max:50',
         ]);
 
-        Subject::create($data);
+        $subject = Subject::create($data);
 
-        return redirect()->route('admin.subjects.index')->with('success', 'Mata kuliah berhasil ditambahkan.');
+        return redirect()->route('admin.subjects.index')
+            ->with('success', "Mata kuliah {$subject->name} berhasil ditambahkan.")
+            ->with('next', ['label' => 'Tambah modulnya', 'url' => route('admin.modules.create', ['subject_id' => $subject->id])]);
     }
 
     public function edit(Subject $subject)

@@ -44,6 +44,14 @@ class Submission extends Model
         return $query->whereNotExists(fn ($newer) => self::newerRevisions($newer->selectRaw('1')));
     }
 
+    /**
+     * Antrean penilaian: belum bernilai dan bukan revisi lama yang sudah digantikan.
+     */
+    public function scopeUngraded($query)
+    {
+        return $query->whereNull('score')->latestRevision();
+    }
+
     public function scopeWithRevisionStatus($query)
     {
         return $query->addSelect([
@@ -136,6 +144,15 @@ class Submission extends Model
         }
 
         return null;
+    }
+
+    public function getPreviewUrlAttribute(): ?string
+    {
+        if ($this->drive_file_id) {
+            return "https://drive.google.com/file/d/{$this->drive_file_id}/preview";
+        }
+
+        return preg_match('~^https?://~', (string) $this->google_drive_id) ? $this->google_drive_id : null;
     }
 
     public function subject()
