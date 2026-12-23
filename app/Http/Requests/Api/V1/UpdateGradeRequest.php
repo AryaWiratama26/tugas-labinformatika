@@ -17,6 +17,10 @@ class UpdateGradeRequest extends FormRequest
             'score' => 'nullable|numeric|min:0|max:100',
             'feedback' => 'nullable|string|max:5000',
             'is_hidden' => 'sometimes|boolean',
+            // Nilai khusus per anggota kelompok, null berarti ikut nilai kelompok
+            'members' => 'sometimes|array',
+            'members.*.nim' => 'required|string|max:50',
+            'members.*.score' => 'present|nullable|numeric|min:0|max:100',
         ];
     }
 }

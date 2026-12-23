@@ -127,4 +127,25 @@ class ApiV1Test extends TestCase
         [, $plain] = $this->makeKey();
         $this->getJson('/api/v1/subjects', ['Authorization' => 'Bearer '.$plain])->assertOk();
     }
+
+    public function test_error_selalu_json_walau_tanpa_header_accept(): void
+    {
+        [, $plain] = $this->makeKey();
+        $h = ['X-API-KEY' => $plain];
+
+        $this->get('/api/v1/submissions/9999', $h)->assertNotFound()->assertHeader('Content-Type', 'application/json');
+        $this->post('/api/v1/subjects', [], $h)->assertStatus(422)->assertJsonValidationErrors('name');
+        $this->get('/api/v1/submissions/9999')->assertUnauthorized();
+        $this->get('/halaman-tidak-ada')->assertNotFound()->assertHeader('Content-Type', 'text/html; charset=UTF-8');
+    }
+
+    public function test_ubah_kelas(): void
+    {
+        [, $plain] = $this->makeKey();
+        $h = ['X-API-KEY' => $plain];
+        $id = $this->postJson('/api/v1/classes', ['name' => 'TI-1A'], $h)->assertCreated()->json('data.id');
+
+        $this->putJson("/api/v1/classes/{$id}", ['name' => 'TI-1B'], $h)->assertOk()->assertJsonPath('data.name', 'TI-1B');
+        $this->patchJson("/api/v1/classes/{$id}", ['is_hidden' => true], $h)->assertOk()->assertJsonPath('data.is_hidden', true);
+    }
 }

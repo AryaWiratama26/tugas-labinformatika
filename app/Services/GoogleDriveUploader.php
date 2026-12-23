@@ -11,14 +11,11 @@ use RuntimeException;
 
 class GoogleDriveUploader implements DriveUploader
 {
+    private ?Drive $service = null;
+
     public function upload(UploadedFile $file, array $folders, string $fileName): array
     {
-        $client = new Client;
-        $client->setClientId(config('filesystems.disks.google.clientId'));
-        $client->setClientSecret(config('filesystems.disks.google.clientSecret'));
-        $client->refreshToken(config('filesystems.disks.google.refreshToken'));
-
-        $service = new Drive($client);
+        $service = $this->service();
         $parentId = (string) config('filesystems.disks.google.folder');
 
         if ($parentId === '') {
@@ -51,6 +48,25 @@ class GoogleDriveUploader implements DriveUploader
             'url' => $url,
             'path' => implode('/', array_merge($folders, [$fileName])),
         ];
+    }
+
+    public function trash(string $fileId): void
+    {
+        $this->service()->files->update($fileId, new DriveFile(['trashed' => true]), ['fields' => 'id']);
+    }
+
+    private function service(): Drive
+    {
+        if ($this->service === null) {
+            $client = new Client;
+            $client->setClientId(config('filesystems.disks.google.clientId'));
+            $client->setClientSecret(config('filesystems.disks.google.clientSecret'));
+            $client->refreshToken(config('filesystems.disks.google.refreshToken'));
+
+            $this->service = new Drive($client);
+        }
+
+        return $this->service;
     }
 
     private function getOrCreateFolder(Drive $service, string $parentId, string $folderName): string

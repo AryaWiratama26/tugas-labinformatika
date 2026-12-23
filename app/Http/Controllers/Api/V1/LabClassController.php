@@ -2,13 +2,19 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Controllers\Api\V1\Concerns\ResolvesPerPage;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\LabClassRequest;
 use App\Http\Resources\V1\LabClassResource;
 use App\Models\LabClass;
+use App\Services\DeletionService;
 
 class LabClassController extends Controller
 {
+    use ResolvesPerPage;
+
+    public function __construct(private DeletionService $deletion) {}
+
     public function index()
     {
         $query = LabClass::latest();
@@ -20,7 +26,7 @@ class LabClassController extends Controller
             'all' => null,
             default => $query->visible(),
         };
-        return LabClassResource::collection($query->paginate(20)->withQueryString());
+        return LabClassResource::collection($query->paginate($this->perPage())->withQueryString());
     }
 
     public function store(LabClassRequest $request)
@@ -42,7 +48,7 @@ class LabClassController extends Controller
 
     public function destroy(LabClass $labClass)
     {
-        $labClass->delete();
+        $this->deletion->deleteLabClasses([$labClass->id]);
         return response()->json(['message' => 'Kelas dihapus.']);
     }
 }

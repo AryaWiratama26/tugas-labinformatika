@@ -16,6 +16,9 @@ class ModuleResource extends JsonResource
             'description' => $this->description,
             'deadline' => $this->deadline?->toIso8601String(),
             'is_expired' => (bool) $this->is_expired,
+            'submission_type' => $this->submission_type,
+            'min_members' => $this->min_members,
+            'max_members' => $this->max_members,
             'is_hidden' => (bool) $this->is_hidden,
             'image_url' => $this->image_path ? asset('storage/'.$this->image_path) : null,
             'files' => $this->whenLoaded('files', fn () => $this->files->map(fn ($file) => [

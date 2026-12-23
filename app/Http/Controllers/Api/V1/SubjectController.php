@@ -2,14 +2,20 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Controllers\Api\V1\Concerns\ResolvesPerPage;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\SubjectRequest;
 use App\Http\Resources\V1\ModuleResource;
 use App\Http\Resources\V1\SubjectResource;
 use App\Models\Subject;
+use App\Services\DeletionService;
 
 class SubjectController extends Controller
 {
+    use ResolvesPerPage;
+
+    public function __construct(private DeletionService $deletion) {}
+
     public function index()
     {
         $query = Subject::withCount(['modules', 'submissions'])->latest();
@@ -18,7 +24,7 @@ class SubjectController extends Controller
             'all' => null,
             default => $query->visible(),
         };
-        return SubjectResource::collection($query->paginate(20));
+        return SubjectResource::collection($query->paginate($this->perPage())->withQueryString());
     }
 
     public function store(SubjectRequest $request)
@@ -41,18 +47,18 @@ class SubjectController extends Controller
 
     public function destroy(Subject $subject)
     {
-        $subject->delete();
+        $this->deletion->deleteSubjects([$subject->id]);
         return response()->json(['message' => 'Mata kuliah dihapus.']);
     }
 
     public function modules(Subject $subject)
     {
-        $query = $subject->modules()->with('subject')->latest();
+        $query = $subject->modules()->with(['subject', 'files'])->latest();
         match (request()->input('visibility', 'visible')) {
             'hidden' => $query->hidden(),
             'all' => null,
             default => $query->visible(),
         };
-        return ModuleResource::collection($query->paginate(20));
+        return ModuleResource::collection($query->paginate($this->perPage())->withQueryString());
     }
 }

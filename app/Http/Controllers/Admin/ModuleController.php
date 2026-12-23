@@ -5,17 +5,21 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Module;
 use App\Models\Subject;
+use App\Services\DeletionService;
 use App\Services\ModuleFileService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
 class ModuleController extends Controller
 {
-    public function __construct(private ModuleFileService $moduleFiles) {}
+    public function __construct(
+        private ModuleFileService $moduleFiles,
+        private DeletionService $deletion,
+    ) {}
 
     public function index(Request $request)
     {
-        $query = Module::with('subject')->latest();
+        $query = Module::with('subject')->withCount(['submissions', 'submissions as ungraded_count' => fn ($q) => $q->visible()->ungraded()])->latest();
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
                 $q->where('name', 'like', '%'.$request->search.'%')
@@ -32,9 +36,10 @@ class ModuleController extends Controller
         };
         $modules = $query->get();
         $subjects = Subject::orderBy('name')->get();
+        $activeCount = Module::visible()->count();
         $hiddenCount = Module::hidden()->count();
 
-        return view('admin.modules.index', compact('modules', 'subjects', 'hiddenCount'));
+        return view('admin.modules.index', compact('modules', 'subjects', 'activeCount', 'hiddenCount'));
     }
 
     public function bulkDestroy(Request $request)
@@ -50,13 +55,7 @@ class ModuleController extends Controller
         $count = count($ids);
 
         if ($action === 'delete') {
-            Module::whereIn('id', $ids)->get()->each(function (Module $module) {
-                $this->moduleFiles->deleteAll($module);
-                if ($module->image_path) {
-                    Storage::disk('public')->delete($module->image_path);
-                }
-                $module->delete();
-            });
+            $this->deletion->deleteModules($ids);
         } else {
             Module::whereIn('id', $ids)->update(['is_hidden' => $action === 'hide']);
         }
@@ -67,7 +66,7 @@ class ModuleController extends Controller
             'delete' => "{$count} modul beserta tugasnya dihapus.",
         ];
 
-        return redirect()->route('admin.modules.index')->with('success', $messages[$action]);
+        return redirect()->back(fallback: route('admin.modules.index'))->with('success', $messages[$action]);
     }
 
     public function create()
@@ -79,26 +78,26 @@ class ModuleController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate(array_merge([
+        $data = $request->validate(array_merge([
             'subject_id' => 'required|exists:subjects,id',
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'deadline' => 'nullable|date',
             'image' => 'nullable|image|max:5120', // Maks 5MB
-        ], ModuleFileService::rules()));
+        ], Module::submissionTypeRules(), ModuleFileService::rules()));
 
-        $imagePath = null;
-        if ($request->hasFile('image')) {
-            $imagePath = $request->file('image')->store('module-images', 'public');
-        }
-
-        $module = Module::create([
+        $module = (new Module([
             'subject_id' => $request->subject_id,
             'name' => $request->name,
             'description' => $request->description,
             'deadline' => $request->deadline ?: null,
-            'image_path' => $imagePath,
-        ]);
+        ]))->fillSubmissionType($data);
+
+        if ($request->hasFile('image')) {
+            $module->image_path = $request->file('image')->store('module-images', 'public');
+        }
+
+        $module->save();
 
         $this->moduleFiles->store($module, $request->file('files', []));
 
@@ -114,13 +113,16 @@ class ModuleController extends Controller
 
     public function update(Request $request, Module $module)
     {
-        $request->validate(array_merge([
+        $data = $request->validate(array_merge([
             'subject_id' => 'required|exists:subjects,id',
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'deadline' => 'nullable|date',
             'image' => 'nullable|image|max:5120',
-        ], ModuleFileService::rules()));
+        ], Module::submissionTypeRules(), ModuleFileService::rules()));
+
+        // Diperiksa lebih dulu supaya gambar tidak telanjur diganti saat jenis modul ditolak
+        $module->fillSubmissionType($data);
 
         $data = [
             'subject_id' => $request->subject_id,
@@ -152,13 +154,7 @@ class ModuleController extends Controller
 
     public function destroy(Module $module)
     {
-        $this->moduleFiles->deleteAll($module);
-
-        if ($module->image_path) {
-            Storage::disk('public')->delete($module->image_path);
-        }
-
-        $module->delete();
+        $this->deletion->deleteModules([$module->id]);
 
         return redirect()->route('admin.modules.index')->with('success', 'Modul berhasil dihapus.');
     }

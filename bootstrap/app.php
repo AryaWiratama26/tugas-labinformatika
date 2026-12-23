@@ -13,8 +13,17 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->appendToGroup('web', \App\Http\Middleware\SetLocale::class);
+        $middleware->appendToGroup('api', \App\Http\Middleware\SetApiLocale::class);
+        // Key diperiksa sebelum data dicari, supaya tanpa key selalu 401, bukan 404
+        $middleware->prependToPriorityList(
+            before: \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            prepend: \App\Http\Middleware\AuthenticateApiKey::class,
+        );
         $middleware->alias(['api.key' => \App\Http\Middleware\AuthenticateApiKey::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // Tanpa ini, klien yang tidak mengirim header Accept mendapat halaman HTML atau redirect
+        $exceptions->shouldRenderJsonWhen(
+            fn ($request, $e) => $request->is('api/*') || $request->expectsJson()
+        );
     })->create();

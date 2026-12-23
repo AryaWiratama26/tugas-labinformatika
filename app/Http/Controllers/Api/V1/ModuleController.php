@@ -2,20 +2,27 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Controllers\Api\V1\Concerns\ResolvesPerPage;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\ModuleRequest;
 use App\Http\Resources\V1\ModuleResource;
 use App\Models\Module;
 use App\Models\ModuleFile;
+use App\Services\DeletionService;
 use App\Services\ModuleFileService;
 
 class ModuleController extends Controller
 {
-    public function __construct(private ModuleFileService $moduleFiles) {}
+    use ResolvesPerPage;
+
+    public function __construct(
+        private ModuleFileService $moduleFiles,
+        private DeletionService $deletion,
+    ) {}
 
     public function index()
     {
-        $query = Module::with('subject')->latest();
+        $query = Module::with(['subject', 'files'])->latest();
 
         if (request()->filled('subject_id')) {
             $query->where('subject_id', request('subject_id'));
@@ -29,12 +36,13 @@ class ModuleController extends Controller
             default => $query->visible(),
         };
 
-        return ModuleResource::collection($query->paginate(20)->withQueryString());
+        return ModuleResource::collection($query->paginate($this->perPage())->withQueryString());
     }
 
     public function store(ModuleRequest $request)
     {
-        $module = Module::create($request->safe()->except(['files', 'remove_files']));
+        $module = $this->fillFromRequest(new Module, $request);
+        $module->save();
         $this->moduleFiles->store($module, $request->file('files', []));
         $module->load(['subject', 'files']);
 
@@ -43,14 +51,14 @@ class ModuleController extends Controller
 
     public function show(Module $module)
     {
-        $module->load('subject');
+        $module->load(['subject', 'files']);
 
         return new ModuleResource($module);
     }
 
     public function update(ModuleRequest $request, Module $module)
     {
-        $module->update($request->safe()->except(['files', 'remove_files']));
+        $this->fillFromRequest($module, $request)->save();
 
         $this->moduleFiles->removeByIds($module, $request->input('remove_files', []));
         $this->moduleFiles->store($module, $request->file('files', []));
@@ -60,10 +68,18 @@ class ModuleController extends Controller
         return new ModuleResource($module);
     }
 
+    private function fillFromRequest(Module $module, ModuleRequest $request): Module
+    {
+        return $module
+            ->fill($request->safe()->except([
+                'files', 'remove_files', 'submission_type', 'min_members', 'max_members',
+            ]))
+            ->fillSubmissionType($request->safe()->only(['submission_type', 'min_members', 'max_members']));
+    }
+
     public function destroy(Module $module)
     {
-        $this->moduleFiles->deleteAll($module);
-        $module->delete();
+        $this->deletion->deleteModules([$module->id]);
 
         return response()->json(['message' => 'Modul dihapus.']);
     }

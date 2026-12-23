@@ -4,13 +4,16 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\LabClass;
+use App\Services\DeletionService;
 use Illuminate\Http\Request;
 
 class LabClassController extends Controller
 {
+    public function __construct(private DeletionService $deletion) {}
+
     public function index(Request $request)
     {
-        $query = LabClass::latest();
+        $query = LabClass::withCount('submissions')->latest();
         if ($request->filled('search')) {
             $query->where('name', 'like', '%'.$request->search.'%');
         }
@@ -20,9 +23,10 @@ class LabClassController extends Controller
             default => $query->visible(),
         };
         $classes = $query->get();
+        $activeCount = LabClass::visible()->count();
         $hiddenCount = LabClass::hidden()->count();
 
-        return view('admin.classes.index', compact('classes', 'hiddenCount'));
+        return view('admin.classes.index', compact('classes', 'activeCount', 'hiddenCount'));
     }
 
     public function bulkDestroy(Request $request)
@@ -40,7 +44,7 @@ class LabClassController extends Controller
         match ($action) {
             'hide' => LabClass::whereIn('id', $ids)->update(['is_hidden' => true]),
             'unhide' => LabClass::whereIn('id', $ids)->update(['is_hidden' => false]),
-            default => LabClass::whereIn('id', $ids)->delete(),
+            default => $this->deletion->deleteLabClasses($ids),
         };
 
         $messages = [
@@ -49,7 +53,7 @@ class LabClassController extends Controller
             'delete' => "{$count} kelas beserta tugasnya dihapus.",
         ];
 
-        return redirect()->route('admin.classes.index')->with('success', $messages[$action]);
+        return redirect()->back(fallback: route('admin.classes.index'))->with('success', $messages[$action]);
     }
 
     public function create()
@@ -59,18 +63,13 @@ class LabClassController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
+        $data = $request->validate([
             'name' => 'required|string|max:255',
         ]);
 
-        LabClass::create($request->validated());
+        LabClass::create($data);
 
         return redirect()->route('admin.classes.index')->with('success', 'Kelas berhasil ditambahkan.');
-    }
-
-    public function show(string $id)
-    {
-        //
     }
 
     public function edit(LabClass $labClass)
@@ -80,18 +79,18 @@ class LabClassController extends Controller
 
     public function update(Request $request, LabClass $labClass)
     {
-        $request->validate([
+        $data = $request->validate([
             'name' => 'required|string|max:255',
         ]);
 
-        $labClass->update($request->validated());
+        $labClass->update($data);
 
         return redirect()->route('admin.classes.index')->with('success', 'Kelas berhasil diperbarui.');
     }
 
     public function destroy(LabClass $labClass)
     {
-        $labClass->delete();
+        $this->deletion->deleteLabClasses([$labClass->id]);
 
         return redirect()->route('admin.classes.index')->with('success', 'Kelas berhasil dihapus.');
     }

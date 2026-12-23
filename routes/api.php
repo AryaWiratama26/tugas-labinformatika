@@ -25,5 +25,6 @@ Route::prefix('v1')->middleware(['throttle:api', 'api.key'])->group(function () 
     Route::get('submissions', [SubmissionController::class, 'index']);
     Route::get('submissions/{submission}', [SubmissionController::class, 'show']);
     Route::match(['put', 'patch'], 'submissions/{submission}', [SubmissionController::class, 'update']);
+    Route::put('submissions/{submission}/members', [SubmissionController::class, 'updateMembers']);
     Route::delete('submissions/{submission}', [SubmissionController::class, 'destroy']);
 });

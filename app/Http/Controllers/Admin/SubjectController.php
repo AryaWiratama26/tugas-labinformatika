@@ -4,14 +4,16 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Subject;
+use App\Services\DeletionService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class SubjectController extends Controller
 {
+    public function __construct(private DeletionService $deletion) {}
+
     public function index(Request $request)
     {
-        $query = Subject::latest();
+        $query = Subject::withCount(['modules', 'submissions'])->latest();
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
                 $q->where('name', 'like', '%'.$request->search.'%')
@@ -24,9 +26,10 @@ class SubjectController extends Controller
             default => $query->visible(),
         };
         $subjects = $query->get();
+        $activeCount = Subject::visible()->count();
         $hiddenCount = Subject::hidden()->count();
 
-        return view('admin.subjects.index', compact('subjects', 'hiddenCount'));
+        return view('admin.subjects.index', compact('subjects', 'activeCount', 'hiddenCount'));
     }
 
     public function bulkDestroy(Request $request)
@@ -42,10 +45,7 @@ class SubjectController extends Controller
         $count = count($ids);
 
         if ($action === 'delete') {
-            Subject::whereIn('id', $ids)->get()->each(function (Subject $subject) {
-                $this->deleteAssets($subject);
-                $subject->delete();
-            });
+            $this->deletion->deleteSubjects($ids);
         } else {
             Subject::whereIn('id', $ids)->update(['is_hidden' => $action === 'hide']);
         }
@@ -56,7 +56,7 @@ class SubjectController extends Controller
             'delete' => "{$count} mata kuliah beserta modul dan tugasnya dihapus.",
         ];
 
-        return redirect()->route('admin.subjects.index')->with('success', $messages[$action]);
+        return redirect()->back(fallback: route('admin.subjects.index'))->with('success', $messages[$action]);
     }
 
     public function create()
@@ -66,19 +66,16 @@ class SubjectController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
+        $data = $request->validate([
             'name' => 'required|string|max:255',
             'code' => 'nullable|string|max:50',
         ]);
 
-        Subject::create($request->validated());
+        $subject = Subject::create($data);
 
-        return redirect()->route('admin.subjects.index')->with('success', 'Mata kuliah berhasil ditambahkan.');
-    }
-
-    public function show(string $id)
-    {
-        //
+        return redirect()->route('admin.subjects.index')
+            ->with('success', "Mata kuliah {$subject->name} berhasil ditambahkan.")
+            ->with('next', ['label' => 'Tambah modulnya', 'url' => route('admin.modules.create', ['subject_id' => $subject->id])]);
     }
 
     public function edit(Subject $subject)
@@ -88,32 +85,20 @@ class SubjectController extends Controller
 
     public function update(Request $request, Subject $subject)
     {
-        $request->validate([
+        $data = $request->validate([
             'name' => 'required|string|max:255',
             'code' => 'nullable|string|max:50',
         ]);
 
-        $subject->update($request->validated());
+        $subject->update($data);
 
         return redirect()->route('admin.subjects.index')->with('success', 'Mata kuliah berhasil diperbarui.');
     }
 
     public function destroy(Subject $subject)
     {
-        $this->deleteAssets($subject);
-        $subject->delete();
+        $this->deletion->deleteSubjects([$subject->id]);
 
         return redirect()->route('admin.subjects.index')->with('success', 'Mata kuliah berhasil dihapus.');
-    }
-
-    private function deleteAssets(Subject $subject): void
-    {
-        $subject->modules()->with('files')->get()->each(function ($module) {
-            $module->files->each(fn ($file) => Storage::disk('public')->delete($file->file_path));
-
-            if ($module->image_path) {
-                Storage::disk('public')->delete($module->image_path);
-            }
-        });
     }
 }

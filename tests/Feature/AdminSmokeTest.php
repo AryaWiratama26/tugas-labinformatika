@@ -56,6 +56,7 @@ class AdminSmokeTest extends TestCase
             'submissions.filter' => route('admin.submissions.index', ['graded' => '0', 'visibility' => 'all', 'sort' => 'score_desc', 'per_page' => 10]),
             'submissions.grade' => route('admin.submissions.edit', $d['submission']),
             'submissions.export' => route('admin.submissions.export'),
+            'help' => route('admin.help.index'),
             'api-keys' => route('admin.api-keys.index'),
         ];
 

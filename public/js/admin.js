@@ -1,60 +1,132 @@
 /**
- * Admin helpers: SweetAlert2 confirm dialogs, flash toasts, copy-to-clipboard.
- * All destructive forms use `data-confirm*` attributes, no per-page JS needed.
- * Falls back to native confirm() if the Swal CDN fails to load.
+ * Perilaku bersama panel admin, semuanya lewat atribut data-*: konfirmasi, menu baris,
+ * aksi massal, salin, dan filter otomatis. Kalau CDN Swal gagal dimuat, konfirmasi
+ * memakai dialog bawaan browser.
  */
 (function () {
     'use strict';
 
-    function flashToast() {
-        var flash = window.__flash || {};
-        if (typeof Swal === 'undefined') return;
-        var toast = Swal.mixin({
-            toast: true,
-            position: 'top-end',
-            showConfirmButton: false,
-            timer: 3000,
-            timerProgressBar: true,
+    function bindFlash() {
+        document.addEventListener('click', function (e) {
+            var close = e.target.closest('[data-flash-close]');
+            if (close) close.closest('[data-flash]').remove();
         });
-        if (flash.success) toast.fire({ icon: 'success', title: flash.success });
-        if (flash.error) toast.fire({ icon: 'error', title: flash.error });
+    }
+
+    /**
+     * Dialog konfirmasi dari atribut data-confirm-*. Kalau `type` diisi, admin harus
+     * mengetik kata itu dulu; dipakai untuk hapus yang ikut membuang tugas mahasiswa.
+     */
+    function ask(options, onConfirm) {
+        if (typeof Swal === 'undefined') {
+            var message = options.title + (options.text ? '\n' + options.text : '');
+            var ok = options.type
+                ? window.prompt(message + '\nKetik ' + options.type + ' untuk melanjutkan.') === options.type
+                : window.confirm(message);
+            if (ok) onConfirm();
+            return;
+        }
+
+        var settings = {
+            title: options.title,
+            text: options.text || '',
+            icon: options.icon || 'warning',
+            showCancelButton: true,
+            confirmButtonColor: options.icon === 'question' ? '#193CB8' : '#dc2626',
+            cancelButtonColor: '#6b7280',
+            confirmButtonText: options.button || 'Lanjutkan',
+            cancelButtonText: 'Batal',
+            reverseButtons: true,
+            focusCancel: !options.type,
+        };
+        if (options.type) {
+            settings.input = 'text';
+            settings.inputLabel = 'Ketik ' + options.type + ' untuk melanjutkan';
+            settings.inputAttributes = { autocomplete: 'off', autocapitalize: 'characters' };
+            settings.preConfirm = function (value) {
+                if ((value || '').trim().toUpperCase() === options.type) return true;
+                Swal.showValidationMessage('Ketik ' + options.type + ' dulu, atau pilih Batal.');
+                return false;
+            };
+        }
+        Swal.fire(settings).then(function (result) {
+            if (result.isConfirmed) onConfirm();
+        });
+    }
+
+    function confirmOptions(el, title, count) {
+        function read(name) {
+            return (el.getAttribute(name) || '').replace('{n}', count);
+        }
+        return {
+            title: title.replace('{n}', count),
+            text: read('data-confirm-text'),
+            button: read('data-confirm-button'),
+            icon: read('data-confirm-icon'),
+            type: read('data-confirm-type'),
+        };
     }
 
     function bindConfirms() {
         document.addEventListener('submit', function (e) {
             var form = e.target;
             if (!form || !form.matches || !form.matches('form[data-confirm]')) return;
-            if (form.dataset.confirmed === '1') {
-                delete form.dataset.confirmed;
-                return; // already approved, let it submit
-            }
             e.preventDefault();
+            // form.submit() tidak memicu event submit lagi, jadi tidak perlu penanda
+            ask(confirmOptions(form, form.getAttribute('data-confirm'), 1), function () { form.submit(); });
+        });
+    }
 
-            var title = form.getAttribute('data-confirm') || 'Yakin?';
-            var text = form.getAttribute('data-confirm-text') || '';
-            var confirmText = form.getAttribute('data-confirm-button') || 'Ya, lanjutkan';
+    function bindMenus() {
+        function openMenus() {
+            return Array.prototype.slice.call(document.querySelectorAll('[data-menu][open]'));
+        }
+        function closeAll(except) {
+            openMenus().forEach(function (menu) { if (menu !== except) menu.removeAttribute('open'); });
+        }
 
-            if (typeof Swal === 'undefined') {
-                if (window.confirm(title + (text ? '\n' + text : ''))) form.submit();
-                return;
-            }
+        document.querySelectorAll('[data-menu]').forEach(function (menu) {
+            menu.addEventListener('toggle', function () {
+                if (!menu.open) return;
+                closeAll(menu);
+                var button = menu.querySelector('summary').getBoundingClientRect();
+                var panel = menu.querySelector('[data-menu-panel]');
+                var below = button.bottom + 4;
+                var fits = below + panel.offsetHeight <= window.innerHeight - 8;
+                panel.style.top = Math.max(8, fits ? below : button.top - panel.offsetHeight - 4) + 'px';
+                panel.style.left = Math.max(8, Math.min(button.right - panel.offsetWidth, window.innerWidth - panel.offsetWidth - 8)) + 'px';
+            });
+        });
+        document.addEventListener('click', function (e) {
+            closeAll(e.target.closest('[data-menu]'));
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape') return;
+            openMenus().forEach(function (menu) {
+                menu.removeAttribute('open');
+                menu.querySelector('summary').focus();
+            });
+        });
+        // Panel memakai position: fixed, jadi tidak ikut bergeser saat halaman digulir
+        window.addEventListener('scroll', function () { closeAll(); }, true);
+        window.addEventListener('resize', function () { closeAll(); });
+    }
 
-            Swal.fire({
-                title: title,
-                text: text,
-                icon: form.getAttribute('data-confirm-icon') || 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#193CB8',
-                cancelButtonColor: '#9ca3af',
-                confirmButtonText: confirmText,
-                cancelButtonText: 'Batal',
-                reverseButtons: true,
-                focusCancel: true,
-            }).then(function (result) {
-                if (result.isConfirmed) {
-                    form.dataset.confirmed = '1';
-                    form.requestSubmit ? form.requestSubmit() : form.submit();
-                }
+    function bindAutoSubmit() {
+        document.querySelectorAll('form[data-auto-submit]').forEach(function (form) {
+            form.addEventListener('change', function (e) {
+                if (e.target.tagName === 'SELECT') form.requestSubmit();
+            });
+        });
+    }
+
+    /** Tampilkan nama file yang dipilih; input file aslinya transparan. */
+    function bindFileNames() {
+        document.querySelectorAll('input[type=file][data-file-names]').forEach(function (input) {
+            var target = document.getElementById(input.getAttribute('data-file-names'));
+            if (!target) return;
+            input.addEventListener('change', function () {
+                target.textContent = Array.prototype.map.call(input.files, function (f) { return f.name; }).join(', ');
             });
         });
     }
@@ -109,6 +181,19 @@
         function checked() {
             return boxes().filter(function (b) { return b.checked; });
         }
+        // Form selalu memuat ID yang sedang dicentang, jadi aksi apa pun tinggal submit
+        function syncIds() {
+            var holder = form && form.querySelector('[data-bulk-ids]');
+            if (!holder) return;
+            holder.innerHTML = '';
+            checked().forEach(function (box) {
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'ids[]';
+                input.value = box.value;
+                holder.appendChild(input);
+            });
+        }
         function refresh() {
             var n = checked().length;
             var total = boxes().length;
@@ -118,6 +203,7 @@
                 var tr = b.closest('tr');
                 if (tr) tr.classList.toggle('bg-[#193CB8]/[0.04]', b.checked);
             });
+            syncIds();
             if (checkAll) {
                 checkAll.checked = total > 0 && n === total;
                 checkAll.indeterminate = n > 0 && n < total;
@@ -155,83 +241,25 @@
             var ids = checked().map(function (b) { return b.value; });
             if (!ids.length) return;
             form.querySelector('input[name="action"]').value = go.getAttribute('data-bulk-go');
-            var holder = form.querySelector('[data-bulk-ids]');
-            holder.innerHTML = '';
-            ids.forEach(function (id) {
-                var input = document.createElement('input');
-                input.type = 'hidden';
-                input.name = 'ids[]';
-                input.value = id;
-                holder.appendChild(input);
-            });
 
-            var title = (go.getAttribute('data-confirm-title') || '').replace('{n}', ids.length);
-            var text = (go.getAttribute('data-confirm-text') || '').replace('{n}', ids.length);
+            var title = go.getAttribute('data-confirm-title');
             if (!title) {
                 form.submit();
                 return;
             }
-            if (typeof Swal === 'undefined') {
-                if (window.confirm(title + (text ? '\n' + text : ''))) form.submit();
-                return;
-            }
-            Swal.fire({
-                title: title,
-                text: text,
-                icon: go.getAttribute('data-confirm-icon') || 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#193CB8',
-                cancelButtonColor: '#9ca3af',
-                confirmButtonText: go.getAttribute('data-confirm-button') || 'Ya, lanjutkan',
-                cancelButtonText: 'Batal',
-                reverseButtons: true,
-                focusCancel: true,
-            }).then(function (result) {
-                if (result.isConfirmed) {
-                    form.dataset.confirmed = '1';
-                    form.submit();
-                }
-            });
+            ask(confirmOptions(go, title, ids.length), function () { form.submit(); });
         });
 
         refresh();
     }
 
-    function bindFilterPanels() {
-        document.querySelectorAll('[data-filter-panel]').forEach(function (panel) {
-            var toggle = panel.querySelector('[data-filter-toggle]');
-            var body = panel.querySelector('[data-filter-body]');
-            var chevron = panel.querySelector('[data-filter-chevron]');
-            if (!toggle || !body) return;
-
-            var key = 'fp:' + (panel.getAttribute('data-filter-key') || 'default');
-            var hasActive = panel.getAttribute('data-filter-active') === '1';
-
-            function setOpen(open) {
-                body.classList.toggle('grid-rows-[0fr]', !open);
-                body.classList.toggle('opacity-0', !open);
-                body.classList.toggle('grid-rows-[1fr]', open);
-                body.classList.toggle('opacity-100', open);
-                if (chevron) chevron.classList.toggle('rotate-180', open);
-                toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-                try { localStorage.setItem(key, open ? '1' : '0'); } catch (err) { /* ignore */ }
-            }
-
-            var stored = null;
-            try { stored = localStorage.getItem(key); } catch (err) { /* ignore */ }
-            setOpen(hasActive ? true : (stored === null ? true : stored === '1'));
-
-            toggle.addEventListener('click', function () {
-                setOpen(toggle.getAttribute('aria-expanded') !== 'true');
-            });
-        });
-    }
-
     document.addEventListener('DOMContentLoaded', function () {
-        flashToast();
+        bindFlash();
         bindConfirms();
         bindCopy();
         bindBulk();
-        bindFilterPanels();
+        bindMenus();
+        bindAutoSubmit();
+        bindFileNames();
     });
 })();
