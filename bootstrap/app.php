@@ -13,6 +13,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->appendToGroup('web', \App\Http\Middleware\SetLocale::class);
+        $middleware->appendToGroup('api', \App\Http\Middleware\SetApiLocale::class);
         $middleware->alias(['api.key' => \App\Http\Middleware\AuthenticateApiKey::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

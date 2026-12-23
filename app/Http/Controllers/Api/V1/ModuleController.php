@@ -41,7 +41,8 @@ class ModuleController extends Controller
 
     public function store(ModuleRequest $request)
     {
-        $module = Module::create($request->safe()->except(['files', 'remove_files']));
+        $module = $this->fillFromRequest(new Module, $request);
+        $module->save();
         $this->moduleFiles->store($module, $request->file('files', []));
         $module->load(['subject', 'files']);
 
@@ -57,7 +58,7 @@ class ModuleController extends Controller
 
     public function update(ModuleRequest $request, Module $module)
     {
-        $module->update($request->safe()->except(['files', 'remove_files']));
+        $this->fillFromRequest($module, $request)->save();
 
         $this->moduleFiles->removeByIds($module, $request->input('remove_files', []));
         $this->moduleFiles->store($module, $request->file('files', []));
@@ -65,6 +66,15 @@ class ModuleController extends Controller
         $module->load(['subject', 'files']);
 
         return new ModuleResource($module);
+    }
+
+    private function fillFromRequest(Module $module, ModuleRequest $request): Module
+    {
+        return $module
+            ->fill($request->safe()->except([
+                'files', 'remove_files', 'submission_type', 'min_members', 'max_members',
+            ]))
+            ->fillSubmissionType($request->safe()->only(['submission_type', 'min_members', 'max_members']));
     }
 
     public function destroy(Module $module)

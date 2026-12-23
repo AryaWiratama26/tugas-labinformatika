@@ -96,6 +96,9 @@
                         <td class="px-4 py-4 text-black/70 text-sm">{{ $module->subject->name ?? '-' }}</td>
                         <td class="px-4 py-4 font-semibold {{ $module->is_hidden ? 'text-black/50' : 'text-black/80' }}">
                             {{ $module->name }}
+                            @if($module->isGroup())
+                                <span class="ml-1 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-[#193CB8]/10 text-[#193CB8] align-middle whitespace-nowrap">Kelompok · {{ $module->min_members === $module->max_members ? $module->min_members : $module->min_members.'–'.$module->max_members }} orang</span>
+                            @endif
                             @if($module->is_hidden)
                                 <span class="ml-1 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-black/10 text-black/50 align-middle">Diarsipkan</span>
                             @endif

@@ -43,6 +43,28 @@ return [
     'file_type' => 'The file must be a PDF, ZIP, or DOCX. For other formats, compress it into a ZIP first.',
     'too_many' => 'Too many submissions in a short time. Please wait a minute and try again.',
 
+    // Group assignments
+    'label_leader_name' => 'Leader Full Name',
+    'label_leader_nim' => 'Leader Student ID',
+    'group_title' => 'Group Details',
+    'group_hint' => 'The leader submits this once for the whole group, :min to :max people including the leader. To revise, submit again with the same leader.',
+    'label_group_name' => 'Group Name',
+    'placeholder_group_name' => 'e.g. Group 3',
+    'member' => 'Member',
+    'member_name' => 'Member name',
+    'member_nim' => 'Member student ID',
+    'member_add' => 'Add member',
+    'member_remove' => 'Remove member',
+    'group_badge' => '(Group)',
+    'group_name_required' => 'Please enter the group name.',
+    'group_size' => 'A group must have :min to :max people including the leader, currently :count.',
+    'group_size_range' => 'The maximum cannot be smaller than the minimum.',
+    'group_nim_duplicate' => 'Student ID :nim is listed more than once.',
+    'group_nim_taken' => 'Student ID :nim is already in another group for this module. For a revision, submit with the same leader. If this is a mistake, contact the lab admin.',
+    'group_nim_unknown' => 'Student ID :nim is not a member of this group.',
+    'group_not_allowed' => 'This is an individual assignment, so group details cannot be submitted.',
+    'type_locked' => 'The submission type cannot be changed because assignments have already been submitted.',
+
     // Submit button
     'submit' => 'Submit Assignment Now',
 

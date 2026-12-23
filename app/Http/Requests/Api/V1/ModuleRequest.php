@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Models\Module;
 use App\Services\ModuleFileService;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -22,6 +23,6 @@ class ModuleRequest extends FormRequest
             'description' => 'nullable|string',
             'deadline' => 'nullable|date',
             'is_hidden' => 'sometimes|boolean',
-        ], ModuleFileService::rules());
+        ], Module::submissionTypeRules(), ModuleFileService::rules());
     }
 }

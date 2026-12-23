@@ -111,7 +111,7 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <!-- Nama Lengkap -->
                         <div class="space-y-2">
-                            <label class="block text-sm font-semibold text-black/80 ml-1">{{ __('submission.label_name') }}</label>
+                            <label id="label-name" class="block text-sm font-semibold text-black/80 ml-1">{{ __('submission.label_name') }}</label>
                             <div class="relative">
                                 <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                                     <i class="ph ph-user text-lg text-black/40"></i>
@@ -123,7 +123,7 @@
 
                         <!-- NIM -->
                         <div class="space-y-2">
-                            <label class="block text-sm font-semibold text-black/80 ml-1">{{ __('submission.label_nim') }}</label>
+                            <label id="label-nim" class="block text-sm font-semibold text-black/80 ml-1">{{ __('submission.label_nim') }}</label>
                             <div class="relative">
                                 <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                                     <i class="ph ph-identification-card text-lg text-black/40"></i>
@@ -205,6 +205,28 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- Data Kelompok: hanya aktif untuk modul kelompok -->
+                    <fieldset id="group-fields" disabled class="hidden p-5 rounded-3xl bg-white/50 border border-black/10">
+                        <legend class="sr-only">{{ __('submission.group_title') }}</legend>
+                        <p class="font-display font-semibold flex items-center gap-2" aria-hidden="true"><i class="ph ph-users-three text-[#193CB8]"></i>{{ __('submission.group_title') }}</p>
+                        <p id="group-hint" class="text-xs text-black/50 mt-1 mb-4 leading-relaxed"></p>
+
+                        <div class="space-y-2">
+                            <label for="group-name" class="block text-sm font-semibold text-black/80 ml-1">{{ __('submission.label_group_name') }}</label>
+                            <input type="text" id="group-name" name="group_name" value="{{ old('group_name') }}" required maxlength="100" placeholder="{{ __('submission.placeholder_group_name') }}" class="w-full px-4 py-3 rounded-2xl input-field text-sm">
+                            @error('group_name') <p class="text-red-500 text-xs ml-1">{{ $message }}</p> @enderror
+                        </div>
+
+                        <div class="mt-4">
+                            <span class="block text-sm font-semibold text-black/80 ml-1 mb-2">{{ __('submission.member') }}</span>
+                            <div id="member-rows" class="space-y-2"></div>
+                            <button type="button" id="member-add" class="mt-2 inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-[#193CB8] rounded-xl hover:bg-[#193CB8]/10 transition-all cursor-pointer">
+                                <i class="ph ph-plus"></i>{{ __('submission.member_add') }}
+                            </button>
+                        </div>
+                    </fieldset>
+                    @error('members') <p class="text-red-500 text-xs ml-1">{{ $message }}</p> @enderror
 
                     <!-- File Upload -->
                     <div class="space-y-2 pt-2">
@@ -309,13 +331,28 @@
             'module_expired_msg' => __('submission.module_expired_msg'),
             'module_img_alt' => __('submission.module_img_alt'),
             'module_files' => __('submission.module_files'),
+            'label_name' => __('submission.label_name'),
+            'label_nim' => __('submission.label_nim'),
+            'label_leader_name' => __('submission.label_leader_name'),
+            'label_leader_nim' => __('submission.label_leader_nim'),
+            'group_hint' => __('submission.group_hint'),
+            'group_badge' => __('submission.group_badge'),
+            'member_name' => __('submission.member_name'),
+            'member_nim' => __('submission.member_nim'),
+            'member_remove' => __('submission.member_remove'),
             'stage_validating' => __('submission.stage_validating'),
             'stage_uploading' => __('submission.stage_uploading'),
             'stage_saving' => __('submission.stage_saving'),
             'stage_almost' => __('submission.stage_almost'),
         ];
+        $oldMembers = collect(old('members', []))->filter(fn ($member) => is_array($member))->map(fn ($member, $index) => [
+            'name' => $member['name'] ?? '',
+            'nim' => $member['nim'] ?? '',
+            'errors' => array_merge($errors->get("members.{$index}.name"), $errors->get("members.{$index}.nim")),
+        ])->values();
     @endphp
 
+    <script src="{{ asset('js/group-members.js') }}"></script>
     <script>
         var __lang = @json($jsLang);
 
@@ -408,10 +445,35 @@
                 .replace(/'/g, '&#039;');
         }
 
+        // Data kelompok: fieldset yang disabled tidak ikut terkirim, jadi aman untuk modul individu
+        const groupFields = document.getElementById('group-fields');
+        const groupMembers = GroupMembers(document.getElementById('member-rows'), {
+            addButton: document.getElementById('member-add'),
+            inputClass: 'w-full px-4 py-3 rounded-2xl input-field text-sm',
+            labels: { name: __lang.member_name, nim: __lang.member_nim, remove: __lang.member_remove },
+        });
+        @json($oldMembers).forEach(row => groupMembers.add(row));
+
+        function showGroupFields(module) {
+            const isGroup = Boolean(module && module.submission_type === 'group' && !module.is_expired);
+            groupFields.disabled = !isGroup;
+            groupFields.classList.toggle('hidden', !isGroup);
+            document.getElementById('label-name').textContent = isGroup ? __lang.label_leader_name : __lang.label_name;
+            document.getElementById('label-nim').textContent = isGroup ? __lang.label_leader_nim : __lang.label_nim;
+
+            if (isGroup) {
+                document.getElementById('group-hint').textContent = __lang.group_hint
+                    .replace(':min', module.min_members)
+                    .replace(':max', module.max_members);
+                groupMembers.setLimits(module.min_members - 1, module.max_members - 1);
+            }
+        }
+
         async function loadModules(subjectId, preSelectModuleId = null) {
             moduleSelect.innerHTML = '<option value="" disabled selected>' + __lang.loading_modules + '</option>';
             moduleSelect.disabled = true;
             moduleDescContainer.classList.add('hidden');
+            showGroupFields(null);
 
             try {
                 const response = await fetch(`/api/subjects/${subjectId}/modules`);
@@ -422,11 +484,12 @@
                     modulesData.forEach(module => {
                         const option = document.createElement('option');
                         option.value = module.id;
+                        const label = module.name + (module.submission_type === 'group' ? ' ' + __lang.group_badge : '');
                         if (module.is_expired) {
-                            option.textContent = module.name + ' ' + __lang.module_closed;
+                            option.textContent = label + ' ' + __lang.module_closed;
                             option.disabled = true;
                         } else {
-                            option.textContent = module.name + (module.deadline ? ' · ' + __lang.module_deadline + ' ' + module.deadline : '');
+                            option.textContent = label + (module.deadline ? ' · ' + __lang.module_deadline + ' ' + module.deadline : '');
                         }
                         if (preSelectModuleId && module.id == preSelectModuleId) {
                             option.selected = true;
@@ -458,6 +521,7 @@
         moduleSelect.addEventListener('change', function() {
             const selectedModule = modulesData.find(m => m.id == this.value);
             moduleDescContainer.classList.add('hidden');
+            showGroupFields(selectedModule);
 
             if (selectedModule) {
                 if (selectedModule.is_expired) {

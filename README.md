@@ -12,13 +12,15 @@ Dibangun dengan Laravel 12 + MySQL + Google Drive API.
 - Penamaan berkas otomatis dan konsisten
 - Modul yang sudah lewat tenggat otomatis ditolak, modul yang diarsipkan tidak tampil di form
 - Lampiran file modul (PDF, dokumen, presentasi, arsip, gambar) bisa diunduh dari kartu keterangan tugas
+- Tugas kelompok: ketua mengumpulkan sekali untuk semua anggota, revisi dikirim lewat ketua yang sama
 - Dwibahasa Indonesia dan Inggris
 
 **Panel admin**
 - Dashboard dengan langkah awal, ringkasan, dan pengingat tugas yang belum dinilai
 - Kelola mata kuliah, modul (dengan tenggat dan gambar), dan kelas lab
 - Daftar pengumpulan dengan pencarian, filter (matkul, modul, kelas, status nilai, status tampil), dan pengurutan
-- Penilaian dan umpan balik per pengumpulan
+- Penilaian dan umpan balik per pengumpulan, dengan nilai khusus per anggota untuk tugas kelompok
+- Koreksi data kelompok (nama kelompok, ketua, dan anggota)
 - Arsip untuk menyembunyikan data dari form mahasiswa tanpa menghapusnya
 - Aksi massal: nilai, arsipkan, tampilkan, hapus, dan ekspor CSV (semua atau yang dipilih)
 - Kelola API key untuk integrasi pihak ketiga
@@ -78,7 +80,7 @@ Buka `http://localhost:8000` untuk form pengumpulan dan `http://localhost:8000/l
 ## Alur kerja admin baru
 
 1. Tambah mata kuliah di menu Mata Kuliah
-2. Tambah modul beserta tenggat di menu Modul Praktikum
+2. Tambah modul beserta tenggat dan jenis pengumpulannya (individu atau kelompok) di menu Modul Praktikum
 3. Tambah kelas di menu Kelas Lab
 4. Bagikan tautan form (`/`) ke praktikan
 5. Nilai pengumpulan yang masuk, arsipkan yang sudah selesai, ekspor CSV bila perlu rekap

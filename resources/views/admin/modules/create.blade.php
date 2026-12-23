@@ -37,6 +37,8 @@
             @error('deadline') <p class="text-red-500 text-xs mt-1 ml-1">{{ $message }}</p> @enderror
         </div>
 
+        @include('admin.modules._submission-type', ['module' => null])
+
         <div>
             <label class="block text-sm font-semibold text-black/80 ml-1 mb-2">Gambar Pendukung (Opsional)</label>
             <div class="relative border-2 border-dashed border-black/10 rounded-2xl p-6 text-center hover:border-[#193CB8]/40 transition-all cursor-pointer" id="image-drop-zone">

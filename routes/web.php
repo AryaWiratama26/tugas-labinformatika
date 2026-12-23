@@ -35,6 +35,9 @@ Route::get('/api/subjects/{subject}/modules', function (Subject $subject) {
             'name' => $module->name,
             'description' => $module->description,
             'is_expired' => $module->is_expired,
+            'submission_type' => $module->submission_type,
+            'min_members' => $module->min_members,
+            'max_members' => $module->max_members,
             'deadline' => $module->deadline?->format('d M Y, H:i'),
             'image_url' => $module->image_path ? asset('storage/'.$module->image_path) : null,
             'files' => $module->files->map(fn ($file) => [
@@ -69,6 +72,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::post('submissions/bulk', [AdminSubmissionController::class, 'bulk'])->name('submissions.bulk');
     Route::get('submissions/{submission}/grade', [AdminSubmissionController::class, 'edit'])->name('submissions.edit');
     Route::put('submissions/{submission}/grade', [AdminSubmissionController::class, 'update'])->name('submissions.update');
+    Route::put('submissions/{submission}/members', [AdminSubmissionController::class, 'updateMembers'])->name('submissions.members');
     Route::delete('submissions/{submission}', [AdminSubmissionController::class, 'destroy'])->name('submissions.destroy');
     Route::get('api-keys', [ApiKeyController::class, 'index'])->name('api-keys.index');
     Route::post('api-keys', [ApiKeyController::class, 'store'])->name('api-keys.store');

@@ -14,6 +14,7 @@
         if (request()->filled('subject_id') && ($s = $subjects->find(request('subject_id')))) $activeChips['subject_id'] = $s->name;
         if (request()->filled('module_id') && ($m = $modules->find(request('module_id')))) $activeChips['module_id'] = $m->name;
         if (request()->filled('lab_class_id') && ($c = $classes->find(request('lab_class_id')))) $activeChips['lab_class_id'] = $c->name;
+        if (in_array(request('type'), ['individual', 'group'], true)) $activeChips['type'] = request('type') === 'group' ? 'Kelompok' : 'Individu';
         if (request()->filled('graded')) $activeChips['graded'] = $gradedLabels[request('graded')] ?? null;
         if (request()->filled('visibility') && request('visibility') !== 'visible') $activeChips['visibility'] = $visibilityLabels[request('visibility')] ?? null;
         if (request()->filled('sort') && request('sort') !== 'latest') $activeChips['sort'] = $sorts[request('sort')] ?? null;
@@ -70,6 +71,14 @@
                     @foreach($classes as $class)
                         <option value="{{ $class->id }}" {{ request('lab_class_id') == $class->id ? 'selected' : '' }}>{{ $class->name }}</option>
                     @endforeach
+                </select>
+            </div>
+            <div class="min-w-[130px]">
+                <label for="f-type" class="block text-xs font-semibold text-black/50 mb-1.5 ml-1">Jenis</label>
+                <select id="f-type" name="type" class="w-full px-3 py-2.5 text-sm rounded-xl border border-black/10 focus:border-[#193CB8] focus:outline-none focus:ring-4 focus:ring-[#193CB8]/10 cursor-pointer bg-white">
+                    <option value="">Semua Jenis</option>
+                    <option value="individual" {{ request('type') === 'individual' ? 'selected' : '' }}>Individu</option>
+                    <option value="group" {{ request('type') === 'group' ? 'selected' : '' }}>Kelompok</option>
                 </select>
             </div>
             <div class="min-w-[150px]">
@@ -164,6 +173,23 @@
                         <td class="px-4 py-4">
                             <p class="font-semibold text-black/80 text-sm {{ $submission->is_hidden ? 'text-black/50' : '' }}">{{ $submission->student_name }}</p>
                             <p class="text-xs text-black/40 font-mono">{{ $submission->student_nim }}</p>
+                            @if($submission->isGroup())
+                                <details class="mt-1.5 text-xs">
+                                    <summary class="cursor-pointer font-semibold text-[#193CB8] hover:underline">{{ $submission->group_name }} · {{ $submission->members->count() }} orang</summary>
+                                    <ul class="mt-1.5 space-y-1 text-black/60">
+                                        @foreach($submission->members as $member)
+                                        <li>
+                                            {{ $member->name }} <span class="font-mono text-black/40">{{ $member->nim }}</span>
+                                            @if($member->is_leader)<span class="text-black/40">(ketua)</span>@endif
+                                            @if($member->score !== null)<span class="font-semibold text-green-700">nilai {{ (float) $member->score }}</span>@endif
+                                        </li>
+                                        @endforeach
+                                    </ul>
+                                </details>
+                                @unless($submission->isLatestRevision())
+                                <span class="inline-block mt-1 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-orange-100 text-orange-600" title="Kelompok ini sudah mengirim versi yang lebih baru">Revisi lama</span>
+                                @endunless
+                            @endif
                             @if($submission->is_hidden)
                                 <span class="inline-block mt-1 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-black/10 text-black/50">Tersembunyi</span>
                             @endif

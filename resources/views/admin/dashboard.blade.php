@@ -105,7 +105,7 @@
                         </div>
                         <div class="min-w-0">
                             <p class="font-medium text-sm truncate">{{ $submission->student_name }}</p>
-                            <p class="text-xs text-black/40 truncate">{{ $submission->student_nim }} &middot; {{ $submission->subject->name ?? '-' }}</p>
+                            <p class="text-xs text-black/40 truncate">{{ $submission->student_nim }} &middot; {{ $submission->subject->name ?? '-' }}@if($submission->isGroup()) &middot; {{ $submission->group_name }}@endif</p>
                         </div>
                     </div>
                     <div class="flex items-center space-x-3 flex-shrink-0 ml-3">

@@ -36,6 +36,8 @@
             @error('deadline') <p class="text-red-500 text-xs mt-1 ml-1">{{ $message }}</p> @enderror
         </div>
 
+        @include('admin.modules._submission-type', ['module' => $module])
+
         <div>
             <label class="block text-sm font-semibold text-black/80 ml-1 mb-2">Gambar Pendukung (Opsional)</label>
 

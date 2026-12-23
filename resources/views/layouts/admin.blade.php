@@ -75,7 +75,7 @@
     </aside>
 
     <!-- Main Content -->
-    <main class="flex-1 lg:ml-64 flex flex-col min-h-screen transition-all duration-300 w-full">
+    <main class="flex-1 min-w-0 lg:ml-64 flex flex-col min-h-screen transition-all duration-300 w-full">
         <header class="h-20 bg-white/50 backdrop-blur-md border-b border-black/5 flex items-center justify-between px-4 lg:px-8 sticky top-0 z-10">
             <div class="flex items-center space-x-4 min-w-0">
                 <button class="lg:hidden p-2 rounded-xl bg-white border border-black/5 shadow-sm text-black/70" onclick="toggleSidebar()">

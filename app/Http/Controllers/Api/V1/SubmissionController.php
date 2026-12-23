@@ -7,32 +7,40 @@ use App\Http\Controllers\Api\V1\Concerns\ResolvesPerPage;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreSubmissionRequest;
 use App\Http\Requests\Api\V1\UpdateGradeRequest;
+use App\Http\Requests\Api\V1\UpdateMembersRequest;
 use App\Http\Resources\V1\SubmissionResource;
 use App\Models\Submission;
 use App\Services\DeletionService;
+use App\Services\GroupService;
 use App\Services\SubmissionService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class SubmissionController extends Controller
 {
     use ResolvesPerPage;
 
+    private const RELATIONS = ['subject', 'module', 'labClass', 'members'];
+
     public function __construct(
         private SubmissionService $submissions,
         private DeletionService $deletion,
+        private GroupService $groups,
     ) {}
 
     public function index(Request $request)
     {
-        $query = Submission::with(['subject', 'module', 'labClass'])->latest();
+        $query = Submission::with(self::RELATIONS)->withRevisionStatus()->latest();
 
         if ($request->filled('search')) {
-            $query->where(function ($q) use ($request) {
-                $q->where('student_name', 'like', '%'.$request->search.'%')
-                    ->orWhere('student_nim', 'like', '%'.$request->search.'%');
-            });
+            $query->search((string) $request->string('search'));
         }
+        if ($request->filled('nim')) {
+            $query->forNim((string) $request->string('nim'));
+        }
+        $query->ofType($request->input('type'));
         foreach (['subject_id', 'module_id', 'lab_class_id'] as $filter) {
             if ($request->filled($filter)) {
                 $query->where($filter, $request->input($filter));
@@ -57,9 +65,11 @@ class SubmissionController extends Controller
     {
         try {
             $submission = $this->submissions->create(
-                $request->safe()->only(['subject_id', 'module_id', 'lab_class_id', 'student_name', 'student_nim']),
+                $request->safe()->except('assignment_file'),
                 $request->file('assignment_file')
             );
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (SubmissionRejectedException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         } catch (\Throwable $e) {
@@ -68,14 +78,14 @@ class SubmissionController extends Controller
             return response()->json(['message' => 'Gagal mengunggah berkas. Silakan coba lagi.'], 500);
         }
 
-        $submission->load(['subject', 'module', 'labClass']);
+        $submission->load(self::RELATIONS);
 
         return (new SubmissionResource($submission))->response()->setStatusCode(201);
     }
 
     public function show(Submission $submission)
     {
-        $submission->load(['subject', 'module', 'labClass']);
+        $submission->load(self::RELATIONS);
 
         return new SubmissionResource($submission);
     }
@@ -91,16 +101,30 @@ class SubmissionController extends Controller
             }
         }
 
-        if (array_key_exists('score', $data) || array_key_exists('feedback', $data)) {
+        $memberScores = array_key_exists('members', $data)
+            ? $this->groups->scoresByMemberId($submission, $data['members'])
+            : [];
+
+        if (array_key_exists('score', $data) || array_key_exists('feedback', $data) || $memberScores !== []) {
             $payload['graded_at'] = now();
             $payload['graded_by'] = $request->attributes->get('api_key')?->name ?? $submission->graded_by;
         }
 
-        $submission->forceFill($payload)->save();
+        DB::transaction(function () use ($submission, $payload, $memberScores) {
+            $submission->forceFill($payload)->save();
+            $this->groups->setMemberScores($submission, $memberScores);
+        });
 
-        $submission->load(['subject', 'module', 'labClass']);
+        $submission->load(self::RELATIONS);
 
         return new SubmissionResource($submission);
+    }
+
+    public function updateMembers(UpdateMembersRequest $request, Submission $submission)
+    {
+        $this->groups->updateMembers($submission, $request->validated());
+
+        return new SubmissionResource($submission->load(self::RELATIONS));
     }
 
     public function bulk(Request $request)

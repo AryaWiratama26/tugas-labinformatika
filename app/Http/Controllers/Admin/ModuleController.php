@@ -77,26 +77,26 @@ class ModuleController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate(array_merge([
+        $data = $request->validate(array_merge([
             'subject_id' => 'required|exists:subjects,id',
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'deadline' => 'nullable|date',
             'image' => 'nullable|image|max:5120', // Maks 5MB
-        ], ModuleFileService::rules()));
+        ], Module::submissionTypeRules(), ModuleFileService::rules()));
 
-        $imagePath = null;
-        if ($request->hasFile('image')) {
-            $imagePath = $request->file('image')->store('module-images', 'public');
-        }
-
-        $module = Module::create([
+        $module = (new Module([
             'subject_id' => $request->subject_id,
             'name' => $request->name,
             'description' => $request->description,
             'deadline' => $request->deadline ?: null,
-            'image_path' => $imagePath,
-        ]);
+        ]))->fillSubmissionType($data);
+
+        if ($request->hasFile('image')) {
+            $module->image_path = $request->file('image')->store('module-images', 'public');
+        }
+
+        $module->save();
 
         $this->moduleFiles->store($module, $request->file('files', []));
 
@@ -112,13 +112,16 @@ class ModuleController extends Controller
 
     public function update(Request $request, Module $module)
     {
-        $request->validate(array_merge([
+        $data = $request->validate(array_merge([
             'subject_id' => 'required|exists:subjects,id',
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'deadline' => 'nullable|date',
             'image' => 'nullable|image|max:5120',
-        ], ModuleFileService::rules()));
+        ], Module::submissionTypeRules(), ModuleFileService::rules()));
+
+        // Diperiksa lebih dulu supaya gambar tidak telanjur diganti saat jenis modul ditolak
+        $module->fillSubmissionType($data);
 
         $data = [
             'subject_id' => $request->subject_id,

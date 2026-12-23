@@ -6,9 +6,17 @@
 @section('content')
 <div class="max-w-2xl flex flex-col space-y-6">
     <div class="bg-white rounded-3xl border border-black/5 shadow-sm p-6">
-        <p class="text-xs font-semibold text-black/40 uppercase tracking-wider mb-2">Praktikan</p>
+        <p class="text-xs font-semibold text-black/40 uppercase tracking-wider mb-2">{{ $submission->isGroup() ? 'Kelompok' : 'Praktikan' }}</p>
+        @if($submission->isGroup())
+        <p class="font-display text-xl font-semibold">{{ $submission->group_name }}</p>
+        <p class="text-sm text-black/50">Ketua: {{ $submission->student_name }} <span class="font-mono">{{ $submission->student_nim }}</span></p>
+        @unless($submission->isLatestRevision())
+        <p class="mt-3 px-4 py-3 rounded-xl bg-orange-50 border border-orange-200 text-sm text-orange-700">Ini revisi lama. Kelompok ini sudah mengirim versi yang lebih baru.</p>
+        @endunless
+        @else
         <p class="font-display text-xl font-semibold">{{ $submission->student_name }}</p>
         <p class="text-sm text-black/50 font-mono">{{ $submission->student_nim }}</p>
+        @endif
         <div class="mt-3 flex flex-wrap gap-2 text-xs">
             <span class="px-2.5 py-1 rounded-lg bg-[#193CB8]/10 text-[#193CB8] font-semibold">{{ $submission->subject->name ?? '-' }}</span>
             <span class="px-2.5 py-1 rounded-lg bg-black/5 text-black/60 font-semibold">{{ $submission->module->name ?? '-' }}</span>
@@ -33,10 +41,28 @@
                 </span>
             </label>
             <div>
-                <label class="block text-xs font-semibold text-black/50 mb-1.5 ml-1">Nilai (0–100)</label>
+                <label class="block text-xs font-semibold text-black/50 mb-1.5 ml-1">{{ $submission->isGroup() ? 'Nilai kelompok' : 'Nilai' }} (0–100)</label>
                 <input type="number" name="score" min="0" max="100" step="0.01" value="{{ old('score', $submission->score) }}" placeholder="cth: 85" class="w-40 px-4 py-2.5 text-sm rounded-xl border border-black/10 focus:border-[#193CB8] focus:outline-none focus:ring-4 focus:ring-[#193CB8]/10">
                 @error('score')<p class="text-red-500 text-xs mt-1">{{ $message }}</p>@enderror
             </div>
+            @if($submission->isGroup())
+            <fieldset>
+                <legend class="block text-xs font-semibold text-black/50 mb-1.5 ml-1">Nilai khusus anggota (opsional)</legend>
+                <div class="rounded-2xl border border-black/5 divide-y divide-black/5">
+                    @foreach($submission->members as $member)
+                    <label class="flex items-center gap-3 px-4 py-2.5">
+                        <span class="flex-1 min-w-0">
+                            <span class="block text-sm font-medium truncate">{{ $member->name }}@if($member->is_leader) <span class="text-black/40">(ketua)</span>@endif</span>
+                            <span class="block text-xs text-black/40 font-mono">{{ $member->nim }}</span>
+                            @error('member_scores.'.$member->id)<span class="block text-red-500 text-xs mt-1">{{ $message }}</span>@enderror
+                        </span>
+                        <input type="number" name="member_scores[{{ $member->id }}]" min="0" max="100" step="0.01" value="{{ old('member_scores.'.$member->id, $member->score) }}" placeholder="Ikut kelompok" class="w-36 px-3 py-2 text-sm rounded-xl border border-black/10 focus:border-[#193CB8] focus:outline-none focus:ring-4 focus:ring-[#193CB8]/10">
+                    </label>
+                    @endforeach
+                </div>
+                <p class="text-xs text-black/40 mt-1.5 ml-1">Kosongkan kalau nilainya sama dengan nilai kelompok.</p>
+            </fieldset>
+            @endif
             <div>
                 <label class="block text-xs font-semibold text-black/50 mb-1.5 ml-1">Feedback</label>
                 <textarea name="feedback" rows="4" placeholder="Catatan untuk praktikan..." class="w-full px-4 py-2.5 text-sm rounded-xl border border-black/10 focus:border-[#193CB8] focus:outline-none focus:ring-4 focus:ring-[#193CB8]/10">{{ old('feedback', $submission->feedback) }}</textarea>
@@ -48,5 +74,9 @@
             </div>
         </form>
     </div>
+
+    @if($submission->isGroup())
+        @include('admin.submissions._group-members')
+    @endif
 </div>
 @endsection

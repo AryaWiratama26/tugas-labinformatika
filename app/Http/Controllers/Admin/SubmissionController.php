@@ -4,11 +4,15 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Submission;
+use App\Models\SubmissionMember;
 use App\Models\Subject;
 use App\Models\LabClass;
 use App\Models\Module;
 use App\Services\DeletionService;
+use App\Services\GroupService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class SubmissionController extends Controller
 {
@@ -23,11 +27,14 @@ class SubmissionController extends Controller
 
     private const PER_PAGES = [10, 20, 50];
 
-    public function __construct(private DeletionService $deletion) {}
+    public function __construct(
+        private DeletionService $deletion,
+        private GroupService $groups,
+    ) {}
 
     public function index(Request $request)
     {
-        $query = Submission::with(['subject', 'module', 'labClass']);
+        $query = Submission::with(['subject', 'module', 'labClass', 'members'])->withRevisionStatus();
         $this->applyFilters($query, $request);
         $this->applySort($query, $request->input('sort', 'latest'));
 
@@ -49,7 +56,7 @@ class SubmissionController extends Controller
 
     public function edit(Submission $submission)
     {
-        $submission->load(['subject', 'module', 'labClass']);
+        $submission->load(['subject', 'module', 'labClass', 'members']);
         return view('admin.submissions.edit', compact('submission'));
     }
 
@@ -58,6 +65,8 @@ class SubmissionController extends Controller
         $request->validate([
             'score' => 'nullable|numeric|min:0|max:100',
             'feedback' => 'nullable|string|max:5000',
+            'member_scores' => 'sometimes|array',
+            'member_scores.*' => 'nullable|numeric|min:0|max:100',
         ]);
 
         $submission->forceFill([
@@ -66,19 +75,43 @@ class SubmissionController extends Controller
             'is_hidden' => $request->boolean('is_hidden'),
         ]);
 
-        // Mengarsipkan saja tidak boleh mengubah jejak penilaian
-        if ($submission->isDirty(['score', 'feedback'])) {
-            $graded = $request->filled('score') || $request->filled('feedback');
-            $submission->forceFill([
-                'graded_at' => $graded ? now() : null,
-                'graded_by' => $graded ? (auth()->user()->name ?? 'admin') : null,
-            ]);
-        }
+        DB::transaction(function () use ($request, $submission) {
+            $memberScoresChanged = $this->groups->setMemberScores($submission, $request->input('member_scores', []));
 
-        $submission->save();
+            // Mengarsipkan saja tidak boleh mengubah jejak penilaian
+            if ($memberScoresChanged || $submission->isDirty(['score', 'feedback'])) {
+                $graded = $request->filled('score')
+                    || $request->filled('feedback')
+                    || $submission->members->contains(fn ($member) => $member->score !== null);
+                $submission->forceFill([
+                    'graded_at' => $graded ? now() : null,
+                    'graded_by' => $graded ? (auth()->user()->name ?? 'admin') : null,
+                ]);
+            }
+
+            $submission->save();
+        });
 
         return redirect()->route('admin.submissions.index')
             ->with('success', "Nilai untuk {$submission->student_name} berhasil disimpan.");
+    }
+
+    public function updateMembers(Request $request, Submission $submission)
+    {
+        $data = $request->validateWithBag('members', array_merge(GroupService::inputRules(), [
+            'group_name' => 'required|string|max:100',
+            'student_name' => 'required|string|max:255',
+            'student_nim' => 'required|string|max:50',
+        ]));
+
+        try {
+            $this->groups->updateMembers($submission, $data);
+        } catch (ValidationException $e) {
+            throw $e->errorBag('members');
+        }
+
+        return redirect()->route('admin.submissions.edit', $submission)
+            ->with('success', 'Data kelompok berhasil diperbarui.');
     }
 
     public function bulk(Request $request)
@@ -119,7 +152,7 @@ class SubmissionController extends Controller
 
     public function export(Request $request)
     {
-        $query = Submission::with(['subject', 'module', 'labClass']);
+        $query = Submission::with(['subject', 'module', 'labClass', 'members'])->withRevisionStatus();
 
         if ($request->filled('ids')) {
             $ids = is_array($request->input('ids')) ? $request->input('ids') : explode(',', $request->input('ids'));
@@ -141,21 +174,25 @@ class SubmissionController extends Controller
             $file = fopen('php://output', 'w');
             fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
 
-            fputcsv($file, ['No', 'NIM', 'Nama Mahasiswa', 'Mata Kuliah', 'Modul', 'Kelas', 'Nilai', 'Feedback', 'Status', 'Nama File', 'Waktu Upload']);
+            fputcsv($file, ['No', 'NIM', 'Nama Mahasiswa', 'Mata Kuliah', 'Modul', 'Kelas', 'Nilai', 'Feedback', 'Status', 'Nama File', 'Waktu Upload', 'Kelompok', 'Peran', 'Versi']);
 
-            foreach ($submissions as $i => $sub) {
+            $no = 0;
+            foreach ($this->csvRows($submissions) as [$sub, $member]) {
                 fputcsv($file, [
-                    $i + 1,
-                    $this->csvText($sub->student_nim),
-                    $this->csvText($sub->student_name),
+                    ++$no,
+                    $this->csvText($member->nim ?? $sub->student_nim),
+                    $this->csvText($member->name ?? $sub->student_name),
                     $this->csvText($sub->subject?->name),
                     $this->csvText($sub->module?->name),
                     $this->csvText($sub->labClass?->name),
-                    $sub->score ?? '-',
+                    ($member ? $member->final_score : $sub->score) ?? '-',
                     $this->csvText($sub->feedback),
                     $sub->is_hidden ? 'Tersembunyi' : 'Ditampilkan',
                     $this->csvText($sub->file_name),
                     $sub->created_at->format('d/m/Y H:i'),
+                    $this->csvText($sub->group_name),
+                    $member ? ($member->is_leader ? 'Ketua' : 'Anggota') : '-',
+                    $member ? ($sub->isLatestRevision() ? 'Terbaru' : 'Revisi lama') : '-',
                 ]);
             }
 
@@ -176,11 +213,10 @@ class SubmissionController extends Controller
     private function applyFilters($query, Request $request): void
     {
         if ($request->filled('search')) {
-            $query->where(function ($q) use ($request) {
-                $q->where('student_name', 'like', '%'.$request->search.'%')
-                    ->orWhere('student_nim', 'like', '%'.$request->search.'%');
-            });
+            $query->search((string) $request->string('search'));
         }
+
+        $query->ofType($request->input('type'));
 
         foreach (['subject_id', 'module_id', 'lab_class_id'] as $filter) {
             if ($request->filled($filter)) {
@@ -211,6 +247,23 @@ class SubmissionController extends Controller
             'score_asc' => $query->orderByRaw('score IS NULL, score ASC')->orderBy('id'),
             default => $query->latest(),
         };
+    }
+
+    /**
+     * Satu baris per mahasiswa: tugas kelompok dipecah per anggota.
+     *
+     * @return \Generator<int, array{0: Submission, 1: ?SubmissionMember}>
+     */
+    private function csvRows(iterable $submissions): \Generator
+    {
+        foreach ($submissions as $submission) {
+            if ($submission->members->isEmpty()) {
+                yield [$submission, null];
+            }
+            foreach ($submission->members as $member) {
+                yield [$submission, $member];
+            }
+        }
     }
 
     /**

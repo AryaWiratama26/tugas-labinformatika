@@ -43,6 +43,28 @@ return [
     'file_type' => 'Format file harus PDF, ZIP, atau DOCX. Untuk format lain, kompres dulu menjadi ZIP.',
     'too_many' => 'Terlalu banyak pengiriman dalam waktu singkat. Tunggu satu menit, lalu coba lagi.',
 
+    // Tugas kelompok
+    'label_leader_name' => 'Nama Lengkap Ketua',
+    'label_leader_nim' => 'NIM Ketua',
+    'group_title' => 'Data Kelompok',
+    'group_hint' => 'Tugas ini dikumpulkan satu kali oleh ketua, :min sampai :max orang termasuk ketua. Untuk revisi, kirim ulang dengan ketua yang sama.',
+    'label_group_name' => 'Nama Kelompok',
+    'placeholder_group_name' => 'cth: Kelompok 3',
+    'member' => 'Anggota',
+    'member_name' => 'Nama anggota',
+    'member_nim' => 'NIM anggota',
+    'member_add' => 'Tambah anggota',
+    'member_remove' => 'Hapus anggota',
+    'group_badge' => '(Kelompok)',
+    'group_name_required' => 'Nama kelompok wajib diisi.',
+    'group_size' => 'Jumlah anggota harus :min sampai :max orang termasuk ketua, saat ini :count.',
+    'group_size_range' => 'Jumlah maksimal tidak boleh lebih kecil dari jumlah minimal.',
+    'group_nim_duplicate' => 'NIM :nim ditulis lebih dari sekali.',
+    'group_nim_taken' => 'NIM :nim sudah terdaftar di kelompok lain untuk modul ini. Kalau ini revisi, kirim lewat ketua yang sama. Kalau keliru, hubungi admin lab.',
+    'group_nim_unknown' => 'NIM :nim bukan anggota kelompok ini.',
+    'group_not_allowed' => 'Ini tugas individu, jadi data kelompok tidak bisa diisi.',
+    'type_locked' => 'Jenis pengumpulan tidak bisa diubah karena sudah ada tugas yang masuk.',
+
     // Submit button
     'submit' => 'Kirim Tugas Sekarang',
 

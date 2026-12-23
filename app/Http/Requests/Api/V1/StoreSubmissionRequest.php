@@ -15,17 +15,12 @@ class StoreSubmissionRequest extends FormRequest
 
     public function rules(): array
     {
-        return [
-            'subject_id' => 'required|exists:subjects,id',
+        return array_merge(SubmissionService::inputRules(), [
             'module_id' => [
                 'required',
                 Rule::exists('modules', 'id')->where('subject_id', $this->input('subject_id')),
             ],
-            'lab_class_id' => 'required|exists:lab_classes,id',
-            'student_name' => 'required|string|max:255',
-            'student_nim' => 'required|string|max:50',
-            'assignment_file' => SubmissionService::FILE_RULES,
-        ];
+        ]);
     }
 
     public function messages(): array
