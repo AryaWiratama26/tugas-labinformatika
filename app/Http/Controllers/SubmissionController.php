@@ -29,10 +29,12 @@ class SubmissionController extends Controller
             'lab_class_id' => 'required|exists:lab_classes,id',
             'student_name' => 'required|string|max:255',
             'student_nim' => 'required|string|max:50',
-            'assignment_file' => 'required|file|max:20480',
+            'assignment_file' => SubmissionService::FILE_RULES,
         ], [
-            'assignment_file.max' => 'Ukuran file maksimal adalah 20MB.',
-            'assignment_file.required' => 'File tugas wajib diunggah.',
+            'assignment_file.max' => __('submission.file_max'),
+            'assignment_file.required' => __('submission.file_required'),
+            'assignment_file.extensions' => __('submission.file_type'),
+            'assignment_file.mimes' => __('submission.file_type'),
         ]);
 
         try {

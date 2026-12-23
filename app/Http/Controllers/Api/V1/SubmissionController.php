@@ -3,19 +3,25 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Exceptions\SubmissionRejectedException;
+use App\Http\Controllers\Api\V1\Concerns\ResolvesPerPage;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreSubmissionRequest;
 use App\Http\Requests\Api\V1\UpdateGradeRequest;
 use App\Http\Resources\V1\SubmissionResource;
 use App\Models\Submission;
+use App\Services\DeletionService;
 use App\Services\SubmissionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 
 class SubmissionController extends Controller
 {
-    public function __construct(private SubmissionService $submissions) {}
+    use ResolvesPerPage;
+
+    public function __construct(
+        private SubmissionService $submissions,
+        private DeletionService $deletion,
+    ) {}
 
     public function index(Request $request)
     {
@@ -44,7 +50,7 @@ class SubmissionController extends Controller
             default => $query->visible(),
         };
 
-        return SubmissionResource::collection($query->paginate(20)->withQueryString());
+        return SubmissionResource::collection($query->paginate($this->perPage())->withQueryString());
     }
 
     public function store(StoreSubmissionRequest $request)
@@ -114,11 +120,10 @@ class SubmissionController extends Controller
             'unhide' => Submission::whereIn('id', $ids)->update(['is_hidden' => false]),
             'grade' => Submission::whereIn('id', $ids)->update([
                 'score' => $request->input('score'),
-                'feedback' => $request->input('feedback'),
                 'graded_at' => now(),
                 'graded_by' => $request->attributes->get('api_key')?->name,
-            ]),
-            'delete' => $this->bulkDelete($ids),
+            ] + ($request->filled('feedback') ? ['feedback' => $request->input('feedback')] : [])),
+            'delete' => $this->deletion->deleteSubmissions($ids),
         };
 
         return response()->json([
@@ -130,28 +135,8 @@ class SubmissionController extends Controller
 
     public function destroy(Submission $submission)
     {
-        $this->deleteFiles($submission);
-        $submission->delete();
+        $this->deletion->deleteSubmissions([$submission->id]);
 
         return response()->json(['message' => 'Submission dihapus.']);
-    }
-
-    private function bulkDelete(array $ids): void
-    {
-        Submission::whereIn('id', $ids)->get()->each(function (Submission $submission) {
-            $this->deleteFiles($submission);
-            $submission->delete();
-        });
-    }
-
-    private function deleteFiles(Submission $submission): void
-    {
-        try {
-            if ($submission->file_path) {
-                Storage::disk('google')->delete($submission->file_path);
-            }
-        } catch (\Exception $e) {
-            // best-effort, tetap hapus DB
-        }
     }
 }

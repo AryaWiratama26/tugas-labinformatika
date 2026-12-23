@@ -17,7 +17,7 @@ class DashboardController extends Controller
         $totalSubjects = Subject::count();
         $totalModules = Module::count();
         $totalClasses = LabClass::count();
-        $ungradedCount = Submission::whereNull('score')->count();
+        $ungradedCount = Submission::visible()->whereNull('score')->count();
         $recentSubmissions = Submission::with(['subject', 'labClass'])->latest()->take(5)->get();
 
         return view('admin.dashboard', compact('totalSubmissions', 'totalSubjects', 'totalModules', 'totalClasses', 'ungradedCount', 'recentSubmissions'));

@@ -7,8 +7,8 @@ use App\Models\Submission;
 use App\Models\Subject;
 use App\Models\LabClass;
 use App\Models\Module;
+use App\Services\DeletionService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class SubmissionController extends Controller
 {
@@ -22,6 +22,8 @@ class SubmissionController extends Controller
     ];
 
     private const PER_PAGES = [10, 20, 50];
+
+    public function __construct(private DeletionService $deletion) {}
 
     public function index(Request $request)
     {
@@ -62,9 +64,18 @@ class SubmissionController extends Controller
             'score' => $request->score,
             'feedback' => $request->feedback,
             'is_hidden' => $request->boolean('is_hidden'),
-            'graded_at' => $request->filled('score') || $request->filled('feedback') ? now() : null,
-            'graded_by' => auth()->user()->name ?? 'admin',
-        ])->save();
+        ]);
+
+        // Mengarsipkan saja tidak boleh mengubah jejak penilaian
+        if ($submission->isDirty(['score', 'feedback'])) {
+            $graded = $request->filled('score') || $request->filled('feedback');
+            $submission->forceFill([
+                'graded_at' => $graded ? now() : null,
+                'graded_by' => $graded ? (auth()->user()->name ?? 'admin') : null,
+            ]);
+        }
+
+        $submission->save();
 
         return redirect()->route('admin.submissions.index')
             ->with('success', "Nilai untuk {$submission->student_name} berhasil disimpan.");
@@ -86,13 +97,13 @@ class SubmissionController extends Controller
         match ($request->input('action')) {
             'hide' => Submission::whereIn('id', $ids)->update(['is_hidden' => true]),
             'unhide' => Submission::whereIn('id', $ids)->update(['is_hidden' => false]),
+            // Feedback kosong berarti "jangan ubah", bukan "hapus feedback lama"
             'grade' => Submission::whereIn('id', $ids)->update([
                 'score' => $request->input('score'),
-                'feedback' => $request->input('feedback'),
                 'graded_at' => now(),
                 'graded_by' => auth()->user()->name ?? 'admin',
-            ]),
-            'delete' => $this->bulkDelete($ids),
+            ] + ($request->filled('feedback') ? ['feedback' => $request->input('feedback')] : [])),
+            'delete' => $this->deletion->deleteSubmissions($ids),
         };
 
         $messages = [
@@ -135,15 +146,15 @@ class SubmissionController extends Controller
             foreach ($submissions as $i => $sub) {
                 fputcsv($file, [
                     $i + 1,
-                    $sub->student_nim,
-                    $sub->student_name,
-                    $sub->subject->name ?? '-',
-                    $sub->module->name ?? '-',
-                    $sub->labClass->name ?? '-',
+                    $this->csvText($sub->student_nim),
+                    $this->csvText($sub->student_name),
+                    $this->csvText($sub->subject?->name),
+                    $this->csvText($sub->module?->name),
+                    $this->csvText($sub->labClass?->name),
                     $sub->score ?? '-',
-                    $sub->feedback ?? '-',
+                    $this->csvText($sub->feedback),
                     $sub->is_hidden ? 'Tersembunyi' : 'Ditampilkan',
-                    $sub->file_name,
+                    $this->csvText($sub->file_name),
                     $sub->created_at->format('d/m/Y H:i'),
                 ]);
             }
@@ -156,8 +167,7 @@ class SubmissionController extends Controller
 
     public function destroy(Submission $submission)
     {
-        $this->deleteFiles($submission);
-        $submission->delete();
+        $this->deletion->deleteSubmissions([$submission->id]);
 
         return redirect()->route('admin.submissions.index')
             ->with('success', 'Data pengumpulan berhasil dihapus.');
@@ -203,23 +213,17 @@ class SubmissionController extends Controller
         };
     }
 
-    private function bulkDelete(array $ids): void
+    /**
+     * Cegah formula injection: nama dan NIM diisi publik, sedangkan Excel
+     * menjalankan sel yang diawali karakter ini sebagai rumus.
+     */
+    private function csvText(?string $value): string
     {
-        Submission::whereIn('id', $ids)->get()->each(function (Submission $submission) {
-            $this->deleteFiles($submission);
-            $submission->delete();
-        });
-    }
-
-    private function deleteFiles(Submission $submission): void
-    {
-        try {
-            if ($submission->file_path) {
-                Storage::disk('google')->delete($submission->file_path);
-            }
-        } catch (\Exception $e) {
-            // best-effort, tetap hapus DB
+        if (blank($value)) {
+            return '-';
         }
+
+        return preg_match('/^\s*[=+\-@]/', $value) ? "'".$value : $value;
     }
 
     public static function sorts(): array

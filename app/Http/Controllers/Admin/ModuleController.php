@@ -5,13 +5,17 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Module;
 use App\Models\Subject;
+use App\Services\DeletionService;
 use App\Services\ModuleFileService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
 class ModuleController extends Controller
 {
-    public function __construct(private ModuleFileService $moduleFiles) {}
+    public function __construct(
+        private ModuleFileService $moduleFiles,
+        private DeletionService $deletion,
+    ) {}
 
     public function index(Request $request)
     {
@@ -50,13 +54,7 @@ class ModuleController extends Controller
         $count = count($ids);
 
         if ($action === 'delete') {
-            Module::whereIn('id', $ids)->get()->each(function (Module $module) {
-                $this->moduleFiles->deleteAll($module);
-                if ($module->image_path) {
-                    Storage::disk('public')->delete($module->image_path);
-                }
-                $module->delete();
-            });
+            $this->deletion->deleteModules($ids);
         } else {
             Module::whereIn('id', $ids)->update(['is_hidden' => $action === 'hide']);
         }
@@ -152,13 +150,7 @@ class ModuleController extends Controller
 
     public function destroy(Module $module)
     {
-        $this->moduleFiles->deleteAll($module);
-
-        if ($module->image_path) {
-            Storage::disk('public')->delete($module->image_path);
-        }
-
-        $module->delete();
+        $this->deletion->deleteModules([$module->id]);
 
         return redirect()->route('admin.modules.index')->with('success', 'Modul berhasil dihapus.');
     }

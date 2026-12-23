@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 class Module extends Model
 {
@@ -23,6 +24,17 @@ class Module extends Model
     public function scopeHidden($query)
     {
         return $query->where('is_hidden', true);
+    }
+
+    /**
+     * Input tanpa zona waktu dianggap waktu aplikasi (WIB). Input ber-offset, misalnya
+     * "2026-12-23T16:59:00Z" dari API, dikonversi dulu supaya tidak tersimpan mentah.
+     */
+    public function setDeadlineAttribute($value): void
+    {
+        $this->attributes['deadline'] = blank($value)
+            ? null
+            : Carbon::parse($value)->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s');
     }
 
     public function getIsExpiredAttribute(): bool

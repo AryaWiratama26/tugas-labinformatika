@@ -37,6 +37,12 @@ return [
     'file_ready' => 'Siap dikirim',
     'file_replace' => 'Ganti',
 
+    // File errors
+    'file_required' => 'File tugas wajib diunggah.',
+    'file_max' => 'Ukuran file maksimal adalah 20MB.',
+    'file_type' => 'Format file harus PDF, ZIP, atau DOCX. Untuk format lain, kompres dulu menjadi ZIP.',
+    'too_many' => 'Terlalu banyak pengiriman dalam waktu singkat. Tunggu satu menit, lalu coba lagi.',
+
     // Submit button
     'submit' => 'Kirim Tugas Sekarang',
 

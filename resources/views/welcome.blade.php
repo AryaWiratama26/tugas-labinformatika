@@ -7,7 +7,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;500;600;700&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
     <style>
         body { font-family: 'Space Grotesk', sans-serif; background-color: #FFFFFF; color: #000000; }
@@ -210,7 +210,7 @@
                     <div class="space-y-2 pt-2">
                         <label class="block text-sm font-semibold text-black/80 ml-1">{{ __('submission.label_file') }}</label>
                         <div class="relative group cursor-pointer" id="upload-zone">
-                            <input type="file" name="assignment_file" id="file-upload" required
+                            <input type="file" name="assignment_file" id="file-upload" required accept=".pdf,.zip,.docx"
                                    class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                                    onchange="updateFileName(this)">
 
@@ -308,6 +308,7 @@
             'module_deadline' => __('submission.module_deadline'),
             'module_expired_msg' => __('submission.module_expired_msg'),
             'module_img_alt' => __('submission.module_img_alt'),
+            'module_files' => __('submission.module_files'),
             'stage_validating' => __('submission.stage_validating'),
             'stage_uploading' => __('submission.stage_uploading'),
             'stage_saving' => __('submission.stage_saving'),
@@ -451,7 +452,7 @@
         });
 
         @if(old('subject_id'))
-        loadModules({{ old('subject_id') }}, {{ old('module_id', 'null') }});
+        loadModules(@json(old('subject_id')), @json(old('module_id')));
         @endif
 
         moduleSelect.addEventListener('change', function() {
@@ -467,7 +468,7 @@
                 } else if (selectedModule.description || selectedModule.image_url || (selectedModule.files && selectedModule.files.length)) {
                     let content = '';
                     if (selectedModule.description) {
-                        content += selectedModule.description;
+                        content += escapeHtml(selectedModule.description);
                     }
                     if (selectedModule.deadline) {
                         content += '<br><span class="text-blue-600 text-xs mt-1 inline-block">⏰ ' + __lang.module_deadline + ' ' + selectedModule.deadline + '</span>';

@@ -23,7 +23,7 @@ Route::post('/lang', function (Request $request) {
 })->name('lang.switch');
 
 Route::get('/', [SubmissionController::class, 'create'])->name('submissions.create');
-Route::post('/', [SubmissionController::class, 'store'])->name('submissions.store');
+Route::post('/', [SubmissionController::class, 'store'])->name('submissions.store')->middleware('throttle:submissions');
 
 Route::get('/api/subjects/{subject}/modules', function (Subject $subject) {
     if ($subject->is_hidden) {
@@ -59,11 +59,11 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
     Route::post('subjects/bulk', [SubjectController::class, 'bulkDestroy'])->name('subjects.bulk');
-    Route::resource('subjects', SubjectController::class);
+    Route::resource('subjects', SubjectController::class)->except('show');
     Route::post('modules/bulk', [ModuleController::class, 'bulkDestroy'])->name('modules.bulk');
-    Route::resource('modules', ModuleController::class);
+    Route::resource('modules', ModuleController::class)->except('show');
     Route::post('classes/bulk', [LabClassController::class, 'bulkDestroy'])->name('classes.bulk');
-    Route::resource('classes', LabClassController::class)->parameters(['classes' => 'labClass']);
+    Route::resource('classes', LabClassController::class)->parameters(['classes' => 'labClass'])->except('show');
     Route::get('submissions', [AdminSubmissionController::class, 'index'])->name('submissions.index');
     Route::get('submissions/export', [AdminSubmissionController::class, 'export'])->name('submissions.export');
     Route::post('submissions/bulk', [AdminSubmissionController::class, 'bulk'])->name('submissions.bulk');

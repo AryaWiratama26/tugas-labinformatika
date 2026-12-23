@@ -39,6 +39,20 @@ class Submission extends Model
         'is_hidden' => 'boolean',
     ];
 
+    /**
+     * ID file Drive. Kolom google_drive_id menyimpan URL, bukan ID.
+     */
+    public function getDriveFileIdAttribute(): ?string
+    {
+        $url = (string) $this->google_drive_id;
+
+        if (preg_match('~/d/([\w-]+)~', $url, $match) || preg_match('~[?&]id=([\w-]+)~', $url, $match)) {
+            return $match[1];
+        }
+
+        return null;
+    }
+
     public function subject()
     {
         return $this->belongsTo(Subject::class);

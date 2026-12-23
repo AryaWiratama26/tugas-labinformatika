@@ -7,7 +7,7 @@ Dibangun dengan Laravel 12 + MySQL + Google Drive API.
 ## Fitur
 
 **Halaman publik (mahasiswa)**
-- Form pengumpulan: nama, NIM, mata kuliah, modul (dinamis per matkul), kelas, dan berkas (maks 20 MB)
+- Form pengumpulan: nama, NIM, mata kuliah, modul (dinamis per matkul), kelas, dan berkas (PDF, ZIP, atau DOCX, maks 20 MB)
 - Berkas tersimpan di Google Drive dengan struktur folder `Mata Kuliah / Modul / Kelas`
 - Penamaan berkas otomatis dan konsisten
 - Modul yang sudah lewat tenggat otomatis ditolak, modul yang diarsipkan tidak tampil di form
@@ -69,6 +69,7 @@ Buka `http://localhost:8000` untuk form pengumpulan dan `http://localhost:8000/l
 
 | Kunci | Keterangan |
 | --- | --- |
+| `APP_TIMEZONE` | Zona waktu tenggat dan jam pengumpulan, bawaan `Asia/Jakarta` (WIB) |
 | `DB_*` | Koneksi database MySQL |
 | `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`, `GOOGLE_DRIVE_REFRESH_TOKEN` | Kredensial Drive API |
 | `GOOGLE_DRIVE_FOLDER_ID` | Folder root tempat semua berkas disimpan |

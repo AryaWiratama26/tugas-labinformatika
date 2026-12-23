@@ -20,7 +20,7 @@
         </div>
 
         <div class="flex items-center space-x-3 pt-4">
-            <button type="submit" class="px-6 py-3 rounded-2xl bg-[#193CB8] text-[#FFFFFF] font-semibold hover:bg-[#FFDF20] transition-all">
+            <button type="submit" class="px-6 py-3 rounded-2xl bg-[#193CB8] text-[#FFFFFF] font-semibold hover:bg-[#FFDF20] hover:text-black transition-all">
                 Simpan
             </button>
             <a href="{{ route('admin.subjects.index') }}" class="px-6 py-3 rounded-2xl bg-gray-100 text-black/60 font-semibold hover:bg-gray-200 transition-all">

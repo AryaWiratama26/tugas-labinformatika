@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Services\SubmissionService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -23,7 +24,7 @@ class StoreSubmissionRequest extends FormRequest
             'lab_class_id' => 'required|exists:lab_classes,id',
             'student_name' => 'required|string|max:255',
             'student_nim' => 'required|string|max:50',
-            'assignment_file' => 'required|file|max:20480',
+            'assignment_file' => SubmissionService::FILE_RULES,
         ];
     }
 
@@ -31,6 +32,8 @@ class StoreSubmissionRequest extends FormRequest
     {
         return [
             'assignment_file.max' => 'Ukuran file maksimal adalah 20MB.',
+            'assignment_file.extensions' => 'Format file harus PDF, ZIP, atau DOCX.',
+            'assignment_file.mimes' => 'Format file harus PDF, ZIP, atau DOCX.',
             'assignment_file.required' => 'File tugas wajib diunggah.',
             'module_id.exists' => 'Modul tidak termasuk dalam mata kuliah yang dipilih.',
         ];

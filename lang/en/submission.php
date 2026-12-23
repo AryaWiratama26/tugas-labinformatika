@@ -37,6 +37,12 @@ return [
     'file_ready' => 'Ready to send',
     'file_replace' => 'Replace',
 
+    // File errors
+    'file_required' => 'Please upload your assignment file.',
+    'file_max' => 'The file may not be larger than 20MB.',
+    'file_type' => 'The file must be a PDF, ZIP, or DOCX. For other formats, compress it into a ZIP first.',
+    'too_many' => 'Too many submissions in a short time. Please wait a minute and try again.',
+
     // Submit button
     'submit' => 'Submit Assignment Now',
 

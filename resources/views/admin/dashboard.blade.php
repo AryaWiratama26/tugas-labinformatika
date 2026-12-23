@@ -48,7 +48,7 @@
     @endif
 
     @if($ungradedCount > 0)
-    <a href="{{ route('admin.submissions.index') }}" class="flex items-center space-x-3 bg-[#FFDF20]/25 border border-[#FFDF20] rounded-2xl px-5 py-4 hover:bg-[#FFDF20]/40 transition-all">
+    <a href="{{ route('admin.submissions.index', ['graded' => '0']) }}" class="flex items-center space-x-3 bg-[#FFDF20]/25 border border-[#FFDF20] rounded-2xl px-5 py-4 hover:bg-[#FFDF20]/40 transition-all">
         <i class="ph ph-star text-xl"></i>
         <p class="text-sm font-medium">Ada <span class="font-bold">{{ number_format($ungradedCount) }} tugas</span> yang belum dinilai. Klik untuk menilai sekarang.</p>
         <i class="ph ph-arrow-right ml-auto"></i>

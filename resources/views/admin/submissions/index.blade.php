@@ -212,7 +212,7 @@
                                 </form>
                                 <form action="{{ route('admin.submissions.destroy', $submission) }}" method="POST" class="inline"
                                       data-confirm="Hapus tugas {{ $submission->student_name }}?"
-                                      data-confirm-text="File di Google Drive ikut terhapus permanen dan tidak bisa dikembalikan!"
+                                      data-confirm-text="Data dan nilainya terhapus permanen. File di Google Drive dipindah ke Sampah."
                                       data-confirm-button="Ya, hapus">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="p-2 text-red-400 hover:bg-red-50 rounded-lg transition-all" title="Hapus permanen">
@@ -270,7 +270,7 @@
     <button type="button" data-bulk-export data-export-url="{{ route('admin.submissions.export') }}" class="px-3.5 py-2 text-sm font-semibold rounded-xl bg-white/15 hover:bg-white/25 transition-all">Export</button>
     <button type="button" data-bulk-go="delete"
             data-confirm-title="Hapus {n} tugas?"
-            data-confirm-text="File di Google Drive ikut terhapus permanen dan tidak bisa dikembalikan!"
+            data-confirm-text="Data dan nilainya terhapus permanen. File di Google Drive dipindah ke Sampah."
             data-confirm-button="Ya, hapus semua"
             class="px-3.5 py-2 text-sm font-semibold rounded-xl bg-red-500 hover:bg-red-600 transition-all">Hapus</button>
     <button type="button" data-bulk-clear class="ml-auto p-2 rounded-xl hover:bg-white/15 transition-all" title="Batalkan pilihan">
@@ -318,30 +318,8 @@
     }
 
     subjectSel.addEventListener('change', function () {
-        if (!subjectSel.value) {
-            renderModules('', false);
-            return;
-        }
-        fetch("{{ url('/api/subjects') }}/" + subjectSel.value + '/modules', { headers: { 'Accept': 'application/json' } })
-            .then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (data) {
-                if (!data) return;
-                var current = moduleSel.value;
-                moduleSel.innerHTML = '';
-                var placeholder = document.createElement('option');
-                placeholder.value = '';
-                placeholder.textContent = 'Semua Modul';
-                moduleSel.appendChild(placeholder);
-                (data.data || data).forEach(function (m) {
-                    var el = document.createElement('option');
-                    el.value = m.id;
-                    el.textContent = m.name;
-                    el.setAttribute('data-subject', subjectSel.value);
-                    if (String(m.id) === String(current)) el.selected = true;
-                    moduleSel.appendChild(el);
-                });
-            })
-            .catch(function () { renderModules(subjectSel.value, true); });
+        // Pakai opsi yang sudah dirender: endpoint publik tidak memuat modul arsip
+        renderModules(subjectSel.value, true);
     });
 
     var gradeBtn = document.querySelector('[data-bulk-grade]');
@@ -361,7 +339,7 @@
             Swal.fire({
                 title: 'Nilai ' + n + ' tugas',
                 html: '<input id="sw-score" type="number" min="0" max="100" step="0.01" placeholder="Nilai (0-100)" class="swal2-input">' +
-                      '<textarea id="sw-feedback" placeholder="Feedback (opsional)" class="swal2-textarea"></textarea>',
+                      '<textarea id="sw-feedback" placeholder="Feedback (kosongkan untuk mempertahankan yang lama)" class="swal2-textarea"></textarea>',
                 showCancelButton: true,
                 confirmButtonColor: '#193CB8',
                 confirmButtonText: 'Simpan nilai',

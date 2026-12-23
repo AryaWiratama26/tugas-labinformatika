@@ -2,7 +2,7 @@
 
 Base URL: `http://domain-anda/api/v1`
 Auth: header `X-API-KEY: <key>` (atau `Authorization: Bearer <key>`).
-Semua response JSON. List dipaginasi Laravel (`data`, `links`, `meta`).
+Semua response JSON. List dipaginasi Laravel (`data`, `links`, `meta`), atur jumlahnya dengan `?per_page=` (bawaan 20, maks 100).
 
 ## 1. Dapat Key
 - Admin panel: buka **API Keys** → isi nama → **Buat Key** → salin key yang muncul (cuma sekali).
@@ -22,13 +22,17 @@ Semua response JSON. List dipaginasi Laravel (`data`, `links`, `meta`).
 | DELETE | `/modules/{module}/files/{file}` | Hapus satu lampiran file modul |
 | GET/POST | `/classes`, `/classes/{id}` (+PUT/PATCH/DELETE) | CRUD kelas (filter `?search=&visibility=`) |
 | GET | `/submissions?search=&subject_id=&module_id=&lab_class_id=&graded=1&visibility=visible` | Siapa ngumpulin + nilai (`visibility`: `visible` default, `hidden`, `all`) |
-| POST | `/submissions` | **Upload tugas** (multipart), field `subject_id`, `module_id`, `lab_class_id`, `student_name`, `student_nim`, `assignment_file` (maks 20MB) |
+| POST | `/submissions` | **Upload tugas** (multipart), field `subject_id`, `module_id`, `lab_class_id`, `student_name`, `student_nim`, `assignment_file` (PDF/ZIP/DOCX, maks 20MB) |
 | GET | `/submissions/{id}` | Detail + relasi subject/module/labClass |
 | PUT/PATCH | `/submissions/{id}` | Update nilai/arsip: `{ "score": 85, "feedback": "...", "is_hidden": false }` |
 | POST | `/submissions/bulk` | Bulk: `{ "ids": [1,2], "action": "hide|unhide|delete|grade", "score": 90, "feedback": "..." }` |
-| DELETE | `/submissions/{id}` | Hapus (best-effort hapus file Drive) |
+| DELETE | `/submissions/{id}` | Hapus data, file Drive dipindah ke Sampah |
 
-`score`: 0–100, boleh desimal. `feedback`: maks 5000 char.
+`score`: 0–100, boleh desimal. `feedback`: maks 5000 char. Pada bulk `grade`, `feedback` yang kosong tidak mengubah feedback lama.
+
+`deadline`: tanpa offset dianggap WIB (`2026-12-23 23:59`), dengan offset dikonversi otomatis (`2026-12-23T16:59:00Z`).
+
+Menghapus matkul, modul, atau kelas ikut menghapus pengumpulannya. File Drive-nya dipindah ke Sampah.
 
 Upload file modul: tipe PDF, DOC/DOCX, PPT/PPTX, XLS/XLSX, ZIP, RAR, PNG/JPG/JPEG/WEBP, TXT. Maks 20MB per file, maks 5 file per request, total maks 50MB.
 

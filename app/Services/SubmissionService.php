@@ -12,6 +12,11 @@ use Illuminate\Http\UploadedFile;
 
 class SubmissionService
 {
+    /** Jenis file tugas yang diterima. Teks "Maks. 20MB (...)" di lang/ harus ikut diubah. */
+    public const FILE_TYPES = 'pdf,zip,docx';
+
+    public const FILE_RULES = 'required|file|max:20480|extensions:'.self::FILE_TYPES.'|mimes:'.self::FILE_TYPES;
+
     public function __construct(private DriveUploader $uploader) {}
 
     public function create(array $data, UploadedFile $file): Submission

@@ -74,9 +74,4 @@ class ModuleFileService
         Storage::disk('public')->delete($file->file_path);
         $file->delete();
     }
-
-    public function deleteAll(Module $module): void
-    {
-        $module->files()->get()->each(fn (ModuleFile $file) => $this->delete($file));
-    }
 }

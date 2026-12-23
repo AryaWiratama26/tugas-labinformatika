@@ -105,7 +105,7 @@
                                 </form>
                                 <form action="{{ route('admin.classes.destroy', $labClass) }}" method="POST" class="inline"
                                       data-confirm="Hapus kelas ini?"
-                                      data-confirm-text="Data pengumpulan tugas pada kelas ini ikut terhapus permanen!"
+                                      data-confirm-text="Data pengumpulan tugas pada kelas ini ikut terhapus permanen! File di Google Drive dipindah ke Sampah."
                                       data-confirm-button="Ya, hapus">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-all" title="Hapus"><i class="ph ph-trash text-lg"></i></button>
@@ -155,7 +155,7 @@
     @endif
     <button type="button" data-bulk-go="delete"
             data-confirm-title="Hapus {n} kelas?"
-            data-confirm-text="Data pengumpulan tugas pada kelas ini ikut terhapus permanen!"
+            data-confirm-text="Data pengumpulan tugas pada kelas ini ikut terhapus permanen! File di Google Drive dipindah ke Sampah."
             data-confirm-button="Ya, hapus semua"
             class="px-3.5 py-2 text-sm font-semibold rounded-xl bg-red-500 hover:bg-red-600 transition-all">Hapus</button>
     <button type="button" data-bulk-clear class="ml-auto p-2 rounded-xl hover:bg-white/15 transition-all" title="Batalkan pilihan">
